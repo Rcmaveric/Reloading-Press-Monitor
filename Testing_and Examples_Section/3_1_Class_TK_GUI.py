@@ -45,7 +45,7 @@ Relay2 = gp.OutputDevice(12, initial_value=False, active_high=True)
 
 #Note to self: the way this works is the csv is turned into a class. The class name is the list ID which is Recipe[n],
 #where N is the number of the recipe line with 0 being the first line. After that the heading can be use as a dot atribut,
-#IE Recipe[0].cartridge will give you the cartridge name of recipe 0.
+#IE Recipe[0]. cartridge will give you the cartridge name of recipe 0.
 with open('3_3_Cartridge_Recipe.csv', 'r', newline='') as f:
     reader = csv.DictReader(f)
     fieldnames = reader.fieldnames
