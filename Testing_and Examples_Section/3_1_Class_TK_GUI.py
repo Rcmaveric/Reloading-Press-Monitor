@@ -17,7 +17,7 @@ Contributors: The various awesome post from StackOverflow. I wouldnt have been a
               without them they dont know they helped. Honorable mentions are: Brian Oakley from Stack Over Flow (I found alot of his examples with Google)
               and DarkElfinAngel from Raspberrypi.org forum for the timer.  
 '''
-import gpiozero as gp
+#import gpiozero as gp
 import tkinter as tk
 import sys, os, csv, datetime, cv2, platform, subprocess, time, threading
 from tkinter import ttk, messagebox
