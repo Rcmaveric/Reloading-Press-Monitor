@@ -1,3 +1,8 @@
+# Launch from the NiceGUI_Lab directory:
+#   python3 -m tests.spreadsheet_test
+# -m runs this test as a module; keep NiceGUI_Lab as the working directory
+# so modules/ imports and relative asset/data paths work.
+
 from nicegui import ui, app
 from modules.csv_editor import build_csv_editor
 from modules.inventory_form import build_inventory_form
@@ -85,4 +90,5 @@ if __name__ == "__main__":
 
     if restart_requested:
         print("Restarting Python...", flush=True)
-        os.execv(sys.executable, [sys.executable, *sys.argv])
+        # Preserve the original -m invocation when restarting (Python 3.10+).
+        os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])

@@ -1,3 +1,8 @@
+# Launch from the NiceGUI_Lab directory:
+#   python3 -m tests.status_test
+# -m runs this test as a module; keep NiceGUI_Lab as the working directory
+# so modules/ imports and relative asset/data paths work.
+
 from nicegui import ui
 from modules.status_panel import build_status_panel
 
