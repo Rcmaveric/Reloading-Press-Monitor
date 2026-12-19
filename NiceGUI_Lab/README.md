@@ -6,11 +6,16 @@ Run the application and integration tests from the `NiceGUI_Lab` directory.
 
 | Program | Command | Default port |
 | --- | --- | --- |
-| Main GUI | `python3 main.py` | 8081 |
+| Personal GUI entry point | `python3 main.py` | 8081 |
+| Collaborative electronics inventory GUI | `python3 main_colab.py` | 8081 |
 | Spreadsheet integration test | `python3 -m tests.spreadsheet_test` | 8084 |
 | Status indicator test | `python3 -m tests.status_test` | 8085 |
 
 Use the Python interpreter containing your NiceGUI installation. On HB2 this may be `~/.venvs/gui-lab/bin/python` instead of `python3`.
+
+## Application entry points
+
+`main.py` is the owner's independent entry point. `main_colab.py` is the collaborative general-purpose electronics inventory example, using `data/inventory.csv` and `data/spares.csv`. Both start from the same tested GUI. The two entry points share reusable modules, assets, and the sample data unless configured otherwise; changes to shared modules or CSV files may affect both. Stop one main GUI before starting the other because both initially use port 8081.
 
 ## Why use Python -m?
 
@@ -28,4 +33,4 @@ The spreadsheet test preserves its original Python arguments using `sys.orig_arg
 - `tests/`: interactive integration test programs
 - `experiments/`: independent learning and prototype scripts
 
-The spreadsheet test and main GUI use the same sample CSV files. Test saves can change those files; check `git status` before committing. Run the independent experiments from their own directory when they rely on files there.
+The spreadsheet test and collaborative GUI use the same sample CSV files. The personal entry point initially uses those same files too. Test saves can change those files; check `git status` before committing. Run the independent experiments from their own directory when they rely on files there.
