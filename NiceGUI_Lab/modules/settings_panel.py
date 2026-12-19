@@ -75,7 +75,7 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
             fields["camera_mode"] = ui.radio(
                 CAMERA_MODES, value=DEFAULT_SETTINGS["camera_mode"]
             ).classes("w-full")
-            ui.label("Live camera support is not implemented in the test.").classes(
+            ui.label("Live camera support is not implemented yet.").classes(
                 "text-xs text-grey"
             )
 
