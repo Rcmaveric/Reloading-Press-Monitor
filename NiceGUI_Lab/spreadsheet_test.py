@@ -59,13 +59,13 @@ def main_page():
 
         with ui.tab_panel(inventory):
             reload_inventory = build_csv_editor(
-                "inventory.csv",
+                "data/inventory.csv",
                 "Component Inventory"
             )
 
         with ui.tab_panel(spares):
             build_csv_editor(
-                "spares.csv",
+                "data/spares.csv",
                 "Spare Parts Inventory",
                 on_saved=reload_catalog
             )

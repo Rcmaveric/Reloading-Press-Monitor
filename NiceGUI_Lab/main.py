@@ -54,22 +54,22 @@ def main_page():
             )
 
             reload_catalog, set_form_field = build_inventory_form(
-                target_csv="inventory.csv",
-                catalog_csv="spares.csv",
+                target_csv="data/inventory.csv",
+                catalog_csv="data/spares.csv",
                 title="New Entry",
                 on_saved=lambda: reload_inventory()
             )
 
         with ui.tab_panel(spares_tab):
             build_csv_editor(
-                "spares.csv",
+                "data/spares.csv",
                 "Spares:",
                 on_saved=reload_catalog
             )
 
         with ui.tab_panel(inventory_tab):
             reload_inventory = build_csv_editor(
-                "inventory.csv",
+                "data/inventory.csv",
                 "Inventory:"
             )
 

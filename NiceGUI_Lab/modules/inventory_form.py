@@ -13,8 +13,8 @@ from datetime import date
 from nicegui import ui
 
 def build_inventory_form(
-    target_csv="inventory.csv",
-    catalog_csv="spares.csv",
+    target_csv="data/inventory.csv",
+    catalog_csv="data/spares.csv",
     key_column=None,
     title="Add Record",
     on_saved=None,
