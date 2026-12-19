@@ -11,6 +11,7 @@ Run the application and integration tests from the `NiceGUI_Lab` directory.
 | Spreadsheet integration test | `python3 -m tests.spreadsheet_test` | 8084 |
 | Status indicator test | `python3 -m tests.status_test` | 8085 |
 | Slider card test (simulation) | `python3 -m tests.slider_test` | 8086 |
+| Settings dialog test | `python3 -m tests.settings_test` | 8087 |
 
 Use the Python interpreter containing your NiceGUI installation. On HB2 this may be `~/.venvs/gui-lab/bin/python` instead of `python3`.
 
@@ -21,6 +22,10 @@ Use the Python interpreter containing your NiceGUI installation. On HB2 this may
 ## Slider card test
 
 The slider test creates two independent UI-only percentage cards. Each has its own label, vertical slider, readout and enable switch. Turning a card off disables its slider but preserves its displayed value. The test is local-only and does not connect to hardware or external services.
+
+## Settings dialog test
+
+Open File > Settings to edit the application name, camera display mode, dashboard visibility and the two optional tabs. Save writes local preferences to `data/settings_test.json`; Save & Reload also reloads the test page so the changes take effect. Restore defaults edits the dialog only until saved. Cancel does not write preferences. The generated settings file is ignored by Git. The main GUI entry points and inventory data are not affected; live camera display is not implemented in this test.
 
 ## Why use Python -m?
 

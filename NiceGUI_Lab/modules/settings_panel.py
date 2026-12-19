@@ -1,0 +1,81 @@
+"""Reusable dialog for GUI display preferences."""
+
+from nicegui import ui
+from modules.settings_store import (
+    CAMERA_MODES,
+    DASHBOARD_OPTIONS,
+    DEFAULT_SETTINGS,
+    TAB_OPTIONS,
+    load_settings,
+    save_settings,
+)
+
+
+def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
+    """Return a function that opens the dialog with the latest saved settings."""
+    fields = {}
+
+    def fill_fields(values):
+        for key, widget in fields.items():
+            widget.set_value(values[key])
+
+    def open_dialog():
+        try:
+            values = load_settings(filename)
+        except (OSError, ValueError) as error:
+            ui.notify(f"Could not read settings: {error}. Showing defaults.",
+                      type="warning", multi_line=True)
+            values = DEFAULT_SETTINGS.copy()
+        fill_fields(values)
+        dialog.open()
+
+    def save(apply=False):
+        values = {key: widget.value for key, widget in fields.items()}
+        try:
+            save_settings(filename, values)
+        except (OSError, ValueError) as error:
+            ui.notify(f"Settings not saved: {error}", type="negative")
+            return
+
+        dialog.close()
+        ui.notify("Settings saved")
+        if apply and on_apply is not None:
+            on_apply()
+
+    with ui.dialog() as dialog:
+        with ui.card().classes("w-[600px] max-w-full gap-3"):
+            ui.label("Settings").classes("text-xl font-medium")
+            fields["application_name"] = ui.input(
+                "Application name", value=DEFAULT_SETTINGS["application_name"]
+            ).classes("w-full").props("dense outlined")
+
+            ui.separator()
+            ui.label("Camera display").classes("font-medium")
+            fields["camera_mode"] = ui.radio(
+                CAMERA_MODES, value=DEFAULT_SETTINGS["camera_mode"]
+            ).classes("w-full")
+            ui.label("Live camera support is not implemented in the test.").classes(
+                "text-xs text-grey"
+            )
+
+            ui.separator()
+            ui.label("Dashboard components").classes("font-medium")
+            with ui.grid(columns=2).classes("w-full gap-1"):
+                for key, label in DASHBOARD_OPTIONS.items():
+                    fields[key] = ui.checkbox(label, value=DEFAULT_SETTINGS[key])
+
+            ui.separator()
+            ui.label("Tab visibility").classes("font-medium")
+            with ui.row().classes("w-full gap-4"):
+                for key, label in TAB_OPTIONS.items():
+                    fields[key] = ui.checkbox(label, value=DEFAULT_SETTINGS[key])
+
+            ui.separator()
+            with ui.row().classes("w-full items-center justify-end gap-2"):
+                ui.button("Restore defaults", on_click=lambda: fill_fields(DEFAULT_SETTINGS)).props("flat")
+                ui.button("Cancel", on_click=dialog.close).props("flat")
+                ui.button("Save", on_click=lambda: save())
+                if on_apply is not None:
+                    ui.button(apply_label, on_click=lambda: save(apply=True))
+
+    return open_dialog

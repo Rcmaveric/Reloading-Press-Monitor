@@ -1,0 +1,5 @@
+# Generated Python bytecode and local test preferences
+__pycache__/
+*.pyc
+/data/settings_test.json
+/data/settings_test.json.tmp
