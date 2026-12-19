@@ -19,7 +19,7 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None):
         ui.button("+1 Test Press", on_click=on_increment)
 
         with ui.column().classes("w-[900px] items-stretch gap-2"):
-            logo_card("assets/logo2.png", width="w-full", size="w-80")
+            logo_card("assets/logo.png", width="w-full", size="w-80")
 
             setters = build_status_panel({
                 "Indicator 1": lambda: ui.notify("Indicator 1 acknowledged"),
@@ -29,6 +29,6 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None):
                 "Indicator 5": lambda: ui.notify("Indicator 1 acknowledged")
             })
 
-        progress_card("Powder Level", 0.5, width="w-72")
+        progress_card("Volume Level", 0.5, width="w-72")
 
     return set_counter_display
