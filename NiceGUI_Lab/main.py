@@ -1,12 +1,12 @@
 from nicegui import ui, app
-from dashboard import build_dashboard
-from theme import apply_theme
-from image_panel import build_image_panel
-from menu_bar import build_menu_bar
-from inventory_form import build_inventory_form
+from modules.dashboard import build_dashboard
+from modules.theme import apply_theme
+from modules.image_panel import build_image_panel
+from modules.menu_bar import build_menu_bar
+from modules.inventory_form import build_inventory_form
 import os
 import sys
-from csv_editor import build_csv_editor
+from modules.csv_editor import build_csv_editor
 
 restart_requested = False
 

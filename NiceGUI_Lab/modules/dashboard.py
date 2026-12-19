@@ -1,6 +1,6 @@
 from nicegui import ui
-from widgets import counter_card, logo_card, progress_card
-from status_panel import build_status_panel
+from modules.widgets import counter_card, logo_card, progress_card
+from modules.status_panel import build_status_panel
 
 
 def build_dashboard(counter_state, on_reset=None, on_increment=None):

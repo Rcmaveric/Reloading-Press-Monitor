@@ -1,9 +1,9 @@
 from nicegui import ui, app
-from csv_editor import build_csv_editor
-from inventory_form import build_inventory_form
-from menu_bar import build_menu_bar
-from form_panel import build_form_panel
-from widgets import counter_card
+from modules.csv_editor import build_csv_editor
+from modules.inventory_form import build_inventory_form
+from modules.menu_bar import build_menu_bar
+from modules.form_panel import build_form_panel
+from modules.widgets import counter_card
 import os
 import sys
 

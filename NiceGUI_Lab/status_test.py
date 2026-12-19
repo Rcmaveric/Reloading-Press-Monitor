@@ -1,5 +1,5 @@
 from nicegui import ui
-from status_panel import build_status_panel
+from modules.status_panel import build_status_panel
 
 ui.dark_mode().enable()
 

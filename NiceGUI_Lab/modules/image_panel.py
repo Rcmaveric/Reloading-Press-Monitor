@@ -1,5 +1,5 @@
 from nicegui import ui
-from widgets import picture_card
+from modules.widgets import picture_card
 
 
 def build_image_panel():

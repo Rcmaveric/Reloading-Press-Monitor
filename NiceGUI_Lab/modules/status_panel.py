@@ -1,5 +1,5 @@
 from nicegui import ui
-from widgets import status_button
+from modules.widgets import status_button
 
 
 def build_status_panel(indicators, title="Warnings & Cautions"):
