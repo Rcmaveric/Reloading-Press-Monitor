@@ -25,7 +25,23 @@ The slider test creates two independent UI-only percentage cards. Each has its o
 
 ## Settings dialog test
 
-Open File > Settings to edit the application name, camera display mode, dashboard visibility and the two optional tabs. Save writes local preferences to `data/settings_test.json`; Save & Reload also reloads the test page so the changes take effect. Restore defaults edits the dialog only until saved. Cancel does not write preferences. The generated settings file is ignored by Git. The main GUI entry points and inventory data are not affected; live camera display is not implemented in this test.
+Open File > Settings to edit the application name, logo image, camera display mode, dashboard visibility and the two optional tabs. Save writes local preferences to `data/settings_test.json`; Save & Reload also reloads the test page so the changes take effect. Restore defaults edits the dialog only until saved. Cancel does not write preferences. The generated settings file is ignored by Git. The main GUI entry points and inventory data are not affected; live camera display is not implemented in this test.
+
+### Custom logos
+
+Drop an image into `assets/` with a filename beginning with `logo`, for example
+`logo_workshop.png`. Supported formats: PNG, JPG, JPEG and WebP. Reopen File >
+Settings to refresh the available choices, select the image, then click Save &
+Reload to preview it. The default is `logo.png`; existing settings without a
+logo preference automatically use that default. The Logo checkbox still controls
+visibility. If a selected file goes missing, the test displays an unavailable
+message instead of a broken image.
+
+For the dashboard's 320 CSS-pixel logo width, use source images at least 640 pixels
+wide for a sharp display at 2x pixel density (e.g. 640 × 640 for a square logo or
+640 × 320 for a wide logo). This is a quality recommendation, not a file-size
+restriction. Keep the original aspect ratio; use a transparent PNG if you want
+the dashboard background to show through. No upload dialog is required.
 
 ## Why use Python -m?
 

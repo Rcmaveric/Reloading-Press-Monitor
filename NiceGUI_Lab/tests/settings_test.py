@@ -5,7 +5,9 @@
 from pathlib import Path
 from nicegui import ui
 from modules.settings_panel import build_settings_dialog
-from modules.settings_store import DASHBOARD_OPTIONS, DEFAULT_SETTINGS, load_settings
+from modules.settings_store import (
+    DASHBOARD_OPTIONS, DEFAULT_SETTINGS, load_settings, resolve_logo_file,
+)
 from modules.theme import apply_theme
 
 
@@ -54,7 +56,18 @@ def main_page():
             # Simple visual stand-ins demonstrate conditional rendering.
             with ui.row().classes("w-full justify-center gap-3"):
                 for key, label in DASHBOARD_OPTIONS.items():
-                    if settings[key]:
+                    if not settings[key]:
+                        continue
+                    if key == "show_logo":
+                        with ui.card().classes("items-center justify-center max-w-full"):
+                            logo_path = resolve_logo_file(settings["logo_file"])
+                            if logo_path is None:
+                                ui.label("Logo image unavailable")
+                            else:
+                                ui.image(str(logo_path)).classes(
+                                    "w-80 max-w-full"
+                                ).props("fit=contain")
+                    else:
                         with ui.card().classes("w-40 h-20 items-center justify-center"):
                             ui.label(label)
 

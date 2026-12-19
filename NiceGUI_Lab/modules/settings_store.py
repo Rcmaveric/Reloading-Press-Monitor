@@ -6,6 +6,7 @@ from pathlib import Path
 
 DEFAULT_SETTINGS = {
     "application_name": "Gipsy Industries: Computer",
+    "logo_file": "logo.png",
     "camera_mode": "placeholder",
     "show_sliders": True,
     "show_counter": True,
@@ -38,6 +39,45 @@ TAB_OPTIONS = {
 }
 
 
+LOGO_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+def is_logo_filename(name):
+    """Accept only local image basenames beginning with 'logo'."""
+    return (
+        isinstance(name, str)
+        and "/" not in name
+        and "\\" not in name
+        and name.lower().startswith("logo")
+        and Path(name).suffix.lower() in LOGO_EXTENSIONS
+        and name == Path(name).name
+    )
+
+
+def resolve_logo_file(name, assets_dir="assets"):
+    """Find a logo within the assets directory, or return None if unavailable."""
+    if not is_logo_filename(name):
+        return None
+
+    root = Path(assets_dir).resolve()
+    path = root / name
+    if path.is_file() and path.resolve().parent == root:
+        return path
+    return None
+
+
+def list_logo_files(assets_dir="assets"):
+    """Discover logo images each time the settings dialog is opened."""
+    root = Path(assets_dir)
+    if not root.is_dir():
+        return []
+    return sorted(
+        (path.name for path in root.iterdir()
+         if resolve_logo_file(path.name, root) is not None),
+        key=str.casefold,
+    )
+
+
 def validate_settings(values):
     """Fill missing preferences with defaults; reject invalid known values."""
     if not isinstance(values, dict):
@@ -54,6 +94,8 @@ def validate_settings(values):
     settings["application_name"] = settings["application_name"].strip()
     if not settings["application_name"]:
         raise ValueError("Application name cannot be empty")
+    if not is_logo_filename(settings["logo_file"]):
+        raise ValueError("Invalid logo filename")
     if settings["camera_mode"] not in CAMERA_MODES:
         raise ValueError("Invalid camera display mode")
 

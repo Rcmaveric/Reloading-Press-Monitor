@@ -6,6 +6,7 @@ from modules.settings_store import (
     DASHBOARD_OPTIONS,
     DEFAULT_SETTINGS,
     TAB_OPTIONS,
+    list_logo_files,
     load_settings,
     save_settings,
 )
@@ -15,9 +16,19 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
     """Return a function that opens the dialog with the latest saved settings."""
     fields = {}
 
+    def logo_options(selected):
+        options = {name: name for name in list_logo_files()}
+        # Keep a saved selection visible if its asset was moved or removed.
+        if selected not in options:
+            options[selected] = f"{selected} (missing)"
+        return options
+
     def fill_fields(values):
         for key, widget in fields.items():
-            widget.set_value(values[key])
+            if key == "logo_file":
+                widget.set_options(logo_options(values[key]), value=values[key])
+            else:
+                widget.set_value(values[key])
 
     def open_dialog():
         try:
@@ -48,6 +59,16 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
             fields["application_name"] = ui.input(
                 "Application name", value=DEFAULT_SETTINGS["application_name"]
             ).classes("w-full").props("dense outlined")
+
+            fields["logo_file"] = ui.select(
+                logo_options(DEFAULT_SETTINGS["logo_file"]),
+                label="Logo image",
+                value=DEFAULT_SETTINGS["logo_file"],
+            ).classes("w-full").props("dense outlined")
+            ui.label(
+                "Add logo images to assets/ (logo*.png, .jpg, .jpeg or .webp). "
+                "Recommended width: 640 px or more; use a transparent PNG if desired."
+            ).classes("text-xs text-grey")
 
             ui.separator()
             ui.label("Camera display").classes("font-medium")
