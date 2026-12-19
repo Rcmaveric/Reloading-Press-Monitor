@@ -19,7 +19,7 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None):
         ui.button("+1 Test Press", on_click=on_increment)
 
         with ui.column().classes("w-[900px] items-stretch gap-2"):
-            logo_card("logo2.png", width="w-full", size="w-80")
+            logo_card("assets/logo2.png", width="w-full", size="w-80")
 
             setters = build_status_panel({
                 "Indicator 1": lambda: ui.notify("Indicator 1 acknowledged"),
