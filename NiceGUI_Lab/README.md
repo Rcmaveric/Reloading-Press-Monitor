@@ -10,12 +10,17 @@ Run the application and integration tests from the `NiceGUI_Lab` directory.
 | Collaborative electronics inventory GUI | `python3 main_colab.py` | 8081 |
 | Spreadsheet integration test | `python3 -m tests.spreadsheet_test` | 8084 |
 | Status indicator test | `python3 -m tests.status_test` | 8085 |
+| Slider card test (simulation) | `python3 -m tests.slider_test` | 8086 |
 
 Use the Python interpreter containing your NiceGUI installation. On HB2 this may be `~/.venvs/gui-lab/bin/python` instead of `python3`.
 
 ## Application entry points
 
 `main.py` is the owner's independent entry point. `main_colab.py` is the collaborative general-purpose electronics inventory example, using `data/inventory.csv` and `data/spares.csv`. Both start from the same tested GUI. The two entry points share reusable modules, assets, and the sample data unless configured otherwise; changes to shared modules or CSV files may affect both. Stop one main GUI before starting the other because both initially use port 8081.
+
+## Slider card test
+
+The slider test creates two independent UI-only percentage cards. Each has its own label, vertical slider, readout and enable switch. Turning a card off disables its slider but preserves its displayed value. The test is local-only and does not connect to hardware or external services.
 
 ## Why use Python -m?
 
