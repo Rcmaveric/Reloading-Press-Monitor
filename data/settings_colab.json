@@ -1,0 +1,13 @@
+{
+    "application_name": "Gipsy Industries: Computer",
+    "logo_file": "logo.png",
+    "camera_mode": "placeholder",
+    "show_sliders": true,
+    "show_counter": true,
+    "show_logo": true,
+    "show_status_indicators": true,
+    "show_level": true,
+    "show_input_form": true,
+    "show_spares_tab": true,
+    "show_inventory_tab": true
+}

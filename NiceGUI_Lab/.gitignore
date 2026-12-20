@@ -1,7 +1,0 @@
-# Generated Python bytecode and local display preferences
-__pycache__/
-*.pyc
-/data/settings_test.json
-/data/settings_test.json.tmp
-/data/settings_colab.json
-/data/settings_colab.json.tmp

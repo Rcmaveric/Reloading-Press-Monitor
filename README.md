@@ -1,5 +1,3 @@
-# Reloading-Press-Monitor
-
 **A disclaimer:**  The logo I am currently using is to one of my favorite websites. They own it and I found it on Google images. You can change it to what ever you like or a family crest or any other personal logo. The code will automatically resize it.
 
 This has been a fun adventure and I feel I graduated from Newb to Novice working on this. Press monitoring computers have been around for a while now, but are expensive in the 500 to 2k dollar range. Why not make a customizable one for less than 200 bucks?
