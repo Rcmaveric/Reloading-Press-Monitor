@@ -1,15 +1,28 @@
-**A disclaimer:**  The logo I am currently using is to one of my favorite websites. They own it and I found it on Google images. You can change it to what ever you like or a family crest or any other personal logo. The code will automatically resize it.
+# What is it:
+  This is a WEB GUI hosted on a Raspberry PI or similar SBC or any repurposed hardware. The SBC interafaces with cameras to monitor your pockets and powder levels of your cases. If we have come that far, why not add some more functionality. I am designing independant modules and GUI that will work by themselves or together. 
 
-This has been a fun adventure and I feel I graduated from Newb to Novice working on this. Press monitoring computers have been around for a while now, but are expensive in the 500 to 2k dollar range. Why not make a customizable one for less than 200 bucks?
+# Why do we need it:
+  I own about every flavor of Lee Reloading press. More importantly I use a Lee Progressive Press. They can be finnicky in operation. This is to improve the safety and reliability of those presses and add some quality of life to the process. I wouldn't automate a Lee Reloading Press, but you can get pretty close. Maybe we will add that functionality one day. 
 
-This is a work in progress as I gain experience in github and python, so bare with me as I learn. Critiques, ideas, and pointers are welcome. I wanted something so I am making it and shareing. Plus the fun of creating something. The end goal is to have something modular and easy to understand that anyone with any level of experience can pick up and enter some user defined inputs and have press monitor to suit their needs for any style press.  
+# Why do this:
+  This nothing new. There are press automating kits you can get (usually designed for Dilion Presses). There are is all ready some proprietary systems availability. They are expensive and you get what you get when it comes to functionality. My aim was to replicate their functionality and expand it into a modular and universal environment. I want a Graphical interface that can be used if needed or wanted. I wanted little modules to improve primer feeding and monitoring and the same for powder. They will work offline independantly or can be linked to a host graphical user interface. Then you can just link what ever tablet, phone, laptop, or monitor to the host. If you dont know, you can USB tether a Galaxy tab to a RPI and SSH into the RPI... Since this is a Web app, you just need to go to the web address, or you can link the Host to your homes wifi.
 
+## Current Progress:
+  Main program:
+    Working: Cameras, Counter, Form Logging, CSV editor.
+    None Working: Primer and Powder Vibrators hasn't been migrated. Powder level doesn't work. Warnings are displayed only. Bullet and Case feeders dont work.
+
+  Hardware Modules:
+    Counter: It currently counts and reports button presses. Gui and Modules have their own counter and share a resset signal. This module will have several versions depending on what functionality is needed. It currently has an LCD. 
+
+
+# File Architecture:
 
 ## Archived_GUIS
 
-I have been gone for six years. I never finished what i started. Life and other pursutes got in the way. I am now renovating everything and moving all the files. I will be switching to more universal GUI. In this age you can run an app on device and view that app from any device regardless of operating system. That seams cool. So lets finnish what I started six years ago. Here rest all the GUIS i have written as a historical reference.
+This folder serves as a historical progress of where I came and how i went. My gui started with GUIZero. Then it went to Tkinter. Now I have swtiched to NiceGui.
 
-As of right now the functionality is as follows:
+This is where they sit and their runctionality. They will not be developed further:
 
 - 1_Old_Guizero: These were made with guizero. They have no functionality. I couldnt figure out how to incorporate OPencv. So left this  as reference and to show learning progression.  
 - 2_Old_Tkinter: This is where i converted guizero code into tkinter code. Wasnt hard and slightly intuitive. Starting to wonder if I should go back to this. Create the static widgets and call them in. Then have the functional widgets in one place.  

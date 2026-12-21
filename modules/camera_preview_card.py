@@ -1,0 +1,194 @@
+import cv2
+import base64
+from pathlib import Path
+from datetime import datetime
+import re
+from nicegui import app, ui
+from modules.camera_tools import Camera, discover_cameras
+
+SNAPSHOT_DIR = Path.home() / "Pictures" / "Gipsy_Lab"
+
+# Cameras currently opened by cards in this application
+active_devices = set()
+
+
+def camera_preview_card(title="Camera", slot_id=None, device=""):
+
+    slot_id = slot_id or title
+
+    camera = None
+    active_device = None
+
+    def availability_text():
+
+        if not device:
+            return "Assign camera in Settings"
+
+        if device not in discover_cameras():
+            return "Assigned camera unavailable"
+
+        return "Ready"
+
+    def release_camera():
+        nonlocal camera, active_device
+
+        if camera is not None:
+            camera.stop()
+            camera = None
+
+        if active_device is not None:
+            active_devices.discard(active_device)
+            active_device = None
+
+    def stop_camera():
+
+        release_camera()
+
+        preview.set_visibility(False)
+        status.set_text("Stopped")
+
+        capture_button.disable()
+        toggle_button.set_text("Start")
+
+    def start_camera():
+        nonlocal camera, active_device
+
+        if not device:
+            ui.notify("Assign a camera in Settings")
+            return
+
+        if device not in discover_cameras():
+            status.set_text("Assigned camera unavailable")
+            return
+
+        if device in active_devices:
+            ui.notify("Camera is already in use")
+            return
+
+        active_device = device
+        active_devices.add(active_device)
+
+        try:
+            camera = Camera(
+                name=title,
+                device=active_device
+            )
+
+            camera.connect()
+            camera.start()
+
+            status.set_text("Connected")
+
+            capture_button.enable()
+            toggle_button.set_text("Stop")
+
+        except Exception as error:
+            stop_camera()
+            status.set_text(str(error))
+
+    def toggle_camera():
+
+        if camera is None:
+            start_camera()
+        else:
+            stop_camera()
+
+    def capture_image():
+
+        if camera is None or not camera.running.is_set():
+            ui.notify("Camera is not running")
+            return
+
+        frame = camera.get_frame()
+
+        if frame is None:
+            ui.notify("No image available")
+            return
+
+        timestamp = datetime.now().strftime(
+            "%Y%m%d_%H%M%S_%f"
+        )
+
+        safe_name = re.sub(
+            r"[^a-zA-Z0-9_-]", "_", str(slot_id)
+        )
+
+        filename = f"{safe_name}_{timestamp}.jpg"
+        filepath = SNAPSHOT_DIR / filename
+
+        try:
+            SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
+
+            if not cv2.imwrite(str(filepath), frame.copy()):
+                ui.notify("Image save failed", type="negative")
+                return
+
+        except (OSError, cv2.error) as error:
+            ui.notify(f"Capture failed: {error}", type="negative")
+            return
+
+        ui.notify(f"Saved: {filename}", type="positive")
+        print("Image saved:", filepath)
+
+    def update_preview():
+
+        if camera is None:
+            return
+
+        if not camera.running.is_set():
+            stop_camera()
+            status.set_text("Disconnected")
+            return
+
+        frame = camera.get_frame()
+
+        if frame is not None:
+
+            success, encoded = cv2.imencode(
+                ".jpg", frame
+            )
+
+            if success:
+
+                data = base64.b64encode(
+                    encoded.tobytes()
+                ).decode("ascii")
+
+                preview.set_source(
+                    f"data:image/jpeg;base64,{data}"
+                )
+
+                preview.set_visibility(True)
+
+    with ui.card().classes("w-[600px] items-center"):
+
+        ui.label(title).classes("text-xl")
+
+        preview = ui.interactive_image(
+            size=(640, 480)
+        ).classes("w-full")
+
+        preview.set_visibility(False)
+
+        status = ui.label(availability_text())
+
+        with ui.row().classes(
+            "w-full justify-center items-center gap-2"
+        ):
+
+            toggle_button = ui.button(
+                "Start",
+                on_click=toggle_camera
+            ).classes("w-20")
+
+            capture_button = ui.button(
+                "Capture",
+                on_click=capture_image
+            )
+
+        capture_button.disable()
+
+    ui.timer(0.1, update_preview)
+
+    app.on_shutdown(release_camera)
+    ui.context.client.on_delete(release_camera)

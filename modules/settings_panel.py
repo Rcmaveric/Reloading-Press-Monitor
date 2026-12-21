@@ -1,6 +1,7 @@
 """Reusable dialog for GUI display preferences."""
 
 from nicegui import ui
+from modules.camera_tools import discover_cameras
 from modules.settings_store import (
     CAMERA_MODES,
     DASHBOARD_OPTIONS,
@@ -9,6 +10,7 @@ from modules.settings_store import (
     list_logo_files,
     load_settings,
     save_settings,
+    list_placeholder_files,
 )
 
 
@@ -23,10 +25,53 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
             options[selected] = f"{selected} (missing)"
         return options
 
+    def camera_options(selected):
+
+        options = {
+            "": "Unassigned",
+            **discover_cameras(),
+        }
+
+        if selected not in options:
+            options[selected] = f"{selected} (unavailable)"
+
+        return options
+
+
+    def placeholder_options(selected):
+
+        options = {
+            name: name
+            for name in list_placeholder_files()
+        }
+
+        if selected not in options:
+            options[selected] = f"{selected} (missing)"
+
+        return options
+
     def fill_fields(values):
+
         for key, widget in fields.items():
+
             if key == "logo_file":
-                widget.set_options(logo_options(values[key]), value=values[key])
+                widget.set_options(
+                    logo_options(values[key]),
+                    value=values[key]
+                )
+
+            elif key.endswith("_device"):
+                widget.set_options(
+                    camera_options(values[key]),
+                    value=values[key]
+                )
+
+            elif key.endswith("_placeholder"):
+                widget.set_options(
+                    placeholder_options(values[key]),
+                    value=values[key]
+                )
+
             else:
                 widget.set_value(values[key])
 
@@ -75,9 +120,33 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
             fields["camera_mode"] = ui.radio(
                 CAMERA_MODES, value=DEFAULT_SETTINGS["camera_mode"]
             ).classes("w-full")
-            ui.label("Live camera support is not implemented yet.").classes(
-                "text-xs text-grey"
-            )
+
+            with ui.grid(columns=2).classes("w-full gap-4"):
+
+                for slot in ("cam1", "cam2"):
+
+                    name_key = f"{slot}_name"
+                    device_key = f"{slot}_device"
+                    image_key = f"{slot}_placeholder"
+
+                    with ui.column().classes("w-full min-w-0 gap-2"):
+
+                        fields[name_key] = ui.input(
+                            "Camera name",
+                            value=DEFAULT_SETTINGS[name_key],
+                        ).classes("w-full").props("dense outlined")
+
+                        fields[device_key] = ui.select(
+                            camera_options(DEFAULT_SETTINGS[device_key]),
+                            label="USB camera",
+                            value=DEFAULT_SETTINGS[device_key],
+                        ).classes("w-full").props("dense outlined")
+
+                        fields[image_key] = ui.select(
+                            placeholder_options(DEFAULT_SETTINGS[image_key]),
+                            label="Placeholder image",
+                            value=DEFAULT_SETTINGS[image_key],
+                        ).classes("w-full").props("dense outlined")
 
             ui.separator()
             ui.label("Dashboard components").classes("font-medium")

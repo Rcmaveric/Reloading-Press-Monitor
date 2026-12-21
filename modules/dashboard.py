@@ -26,7 +26,7 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
             )
 
             # Temporary button to simulate a count event.
-            ui.button("+1 Test Press", on_click=on_increment)
+            # ui.button("+1 Test Count", on_click=on_increment)
 
         if settings["show_logo"] or settings["show_status_indicators"]:
             with ui.column().classes("w-[900px] items-stretch gap-2"):
@@ -42,9 +42,9 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
                     build_status_panel({
                         "Indicator 1": lambda: ui.notify("Indicator 1 acknowledged"),
                         "Indicator 2": lambda: ui.notify("Indicator 2 acknowledged"),
-                        "Indicator 3": lambda: ui.notify("Indicator 1 acknowledged"),
-                        "Indicator 4": lambda: ui.notify("Indicator 1 acknowledged"),
-                        "Indicator 5": lambda: ui.notify("Indicator 1 acknowledged"),
+                        "Indicator 3": lambda: ui.notify("Indicator 3 acknowledged"),
+                        "Indicator 4": lambda: ui.notify("Indicator 4 acknowledged"),
+                        "Indicator 5": lambda: ui.notify("Indicator 5 acknowledged"),
                     })
 
         if settings["show_level"]:

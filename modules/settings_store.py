@@ -8,6 +8,15 @@ DEFAULT_SETTINGS = {
     "application_name": "Gipsy Industries: Computer",
     "logo_file": "logo.png",
     "camera_mode": "placeholder",
+
+    "cam1_name": "Camera 1",
+    "cam1_device": "",
+    "cam1_placeholder": "sample1.jpg",
+
+    "cam2_name": "Camera 2",
+    "cam2_device": "",
+    "cam2_placeholder": "sample2.png",
+
     "show_sliders": True,
     "show_counter": True,
     "show_logo": True,
@@ -77,6 +86,20 @@ def list_logo_files(assets_dir="assets"):
         key=str.casefold,
     )
 
+def list_placeholder_files(assets_dir="assets"):
+
+    root = Path(assets_dir)
+
+    if not root.is_dir():
+        return []
+
+    return sorted(
+        path.name
+        for path in root.iterdir()
+        if path.is_file()
+        and path.suffix.lower() in LOGO_EXTENSIONS
+        and path.resolve().parent == root.resolve()
+    )
 
 def validate_settings(values):
     """Fill missing preferences with defaults; reject invalid known values."""

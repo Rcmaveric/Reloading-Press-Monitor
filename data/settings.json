@@ -1,0 +1,19 @@
+{
+    "application_name": "Reloading Press Monitor",
+    "logo_file": "logo5.png",
+    "camera_mode": "enabled",
+    "cam1_name": "Primer Cam",
+    "cam1_device": "/dev/v4l/by-id/usb-Etron_Technology__Inc._USB2.0_Camera-video-index0",
+    "cam1_placeholder": "sample1.jpg",
+    "cam2_name": "Powder Cam",
+    "cam2_device": "/dev/v4l/by-id/usb-PLX_Camera_PLX_Camera_PLX_Camera-video-index0",
+    "cam2_placeholder": "sample2.png",
+    "show_sliders": true,
+    "show_counter": true,
+    "show_logo": true,
+    "show_status_indicators": true,
+    "show_level": true,
+    "show_input_form": true,
+    "show_spares_tab": true,
+    "show_inventory_tab": true
+}

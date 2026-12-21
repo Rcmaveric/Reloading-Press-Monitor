@@ -5,7 +5,7 @@ def build_menu_bar(restart_action, settings_action=None, about_description=None)
     with ui.dialog() as about:
         with ui.card():
             ui.label("Gipsy Industries").classes("text-2xl")
-            ui.label(about_description or "NiceGUI AMMO Plant Development Lab")
+            ui.label(about_description or "NiceGUI Electronics Lab")
             ui.label("Brought to you by RCMaveric and his side kick Gipsy")
             ui.label("Hardware-independent demonstration 14 Dec 2026")
             ui.button("Close", on_click=about.close)

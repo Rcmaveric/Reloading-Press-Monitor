@@ -1,11 +1,15 @@
+from pathlib import Path
 from nicegui import ui
-from modules.widgets import picture_card
 from modules.slider_card import build_slider_card
-from modules.settings_store import DEFAULT_SETTINGS
+from modules.settings_store import (
+    DEFAULT_SETTINGS,
+    list_placeholder_files,
+)
+from modules.camera_display_card import camera_display_card
 
 
 def build_image_panel(settings=None):
-    # Existing callers can omit settings and retain both sample images and sliders.
+
     settings = DEFAULT_SETTINGS if settings is None else settings
     camera_mode = settings["camera_mode"]
     show_sliders = settings["show_sliders"]
@@ -13,17 +17,37 @@ def build_image_panel(settings=None):
     if camera_mode == "disabled" and not show_sliders:
         return
 
-    with ui.row().classes("w-full justify-center items-stretch gap-8"):
+    available_images = list_placeholder_files()
+
+    with ui.row().classes(
+        "w-full justify-center items-stretch gap-8"
+    ):
+
         if show_sliders:
             build_slider_card("Channel 1")
 
-        if camera_mode == "placeholder":
-            picture_card("Potato Cam", "assets/sample1.jpg")
-            picture_card("Endoscope Cam", "assets/sample2.png")
-        elif camera_mode == "enabled":
-            # Live display is not implemented; do not open camera devices.
-            with ui.card().classes("items-center justify-center"):
-                ui.label("Live camera display is not implemented yet.")
+        if camera_mode != "disabled":
+
+            for slot in ("cam1", "cam2"):
+
+                filename = settings[f"{slot}_placeholder"]
+
+                placeholder = (
+                    Path("assets") / filename
+                    if filename in available_images
+                    else None
+                )
+
+                camera_display_card(
+                    title=settings[f"{slot}_name"],
+                    slot_id=slot,
+                    mode=(
+                        "live" if camera_mode == "enabled"
+                        else "placeholder"
+                    ),
+                    placeholder=placeholder,
+                    device=settings[f"{slot}_device"],
+                )
 
         if show_sliders:
             build_slider_card("Channel 2", value=25)

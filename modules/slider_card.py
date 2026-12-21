@@ -5,7 +5,7 @@ from nicegui import ui
 
 def build_slider_card(name, value=0, enabled=False):
     """Create an independent named slider with a local on/off switch."""
-    with ui.card().classes("w-36 items-center gap-3"):
+    with ui.card().classes("w-36 items-center justify-center gap-3"):
         ui.label(name).classes("text-base font-medium text-center")
 
         slider = ui.slider(min=0, max=100, step=1, value=value).props(
