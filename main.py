@@ -1,18 +1,54 @@
-from nicegui import ui, app
-from modules.dashboard import build_dashboard
-from modules.theme import apply_theme
-from modules.image_panel import build_image_panel
-from modules.menu_bar import build_menu_bar
-from modules.inventory_form import build_inventory_form
-from modules.csv_editor import build_csv_editor
-from modules.settings_panel import build_settings_dialog
-from modules.settings_store import DEFAULT_SETTINGS, load_settings
+# Modules are built and stored in the `modules` folder. This makes it easy to
+# create reusable widgets and keep each piece in its own file — when you want
+# to tweak something, you only have to open that one module.
+
 from pathlib import Path
 import os
 import sys
+
+from nicegui import ui, app
+
+# Center dashboard (counter readout and press/reset buttons)
+from modules.dashboard import build_dashboard
+# Color theme — swap this out per project (matches your desktop theme)
+from modules.theme import apply_theme
+# Entire top image panel
+from modules.image_panel import build_image_panel
+# Top menu bar (About, Settings, Restart)
+from modules.menu_bar import build_menu_bar
+# Bottom input form for logging new entries
+from modules.inventory_form import build_inventory_form
+# Spreadsheet-style CSV editor tabs
+from modules.csv_editor import build_csv_editor
+# Popup dialog for changing app settings
+from modules.settings_panel import build_settings_dialog
+# Loads/saves settings.json so preferences persist across restarts
+from modules.settings_store import DEFAULT_SETTINGS, load_settings
+# Talks to the Raspberry Pi Pico microcontroller over USB serial
 from modules.serial_bridge import SerialCounterBridge
 
-SETTINGS_FILE = Path("data/settings.json")
+
+# =============================================================================
+# SERVER-LEVEL SETUP
+# Everything out here runs ONCE when you launch the script and is SHARED by
+# every browser tab/device that connects (phone, tablet, desktop).
+# =============================================================================
+
+# GOTCHA: A plain relative path like Path("data/settings.json") resolves from
+# the folder your TERMINAL is in when you run Python, NOT necessarily the
+# folder containing main.py.
+# __file__ is the path to this script, .resolve() turns it into a full path,
+# and .parent gives the folder containing main.py — so `data/` is always found
+# no matter where you launch the app from.
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
+SETTINGS_FILE = DATA_DIR / "settings.json"
+RELOADING_LOG_CSV = DATA_DIR / "Reloading_Log.csv"
+RECIPES_CSV = DATA_DIR / "Cartridge_Recipe.csv"
+
+# Plain bools (like False) and plain ints (like 0) are IMMUTABLE in Python,
+# meaning you cannot edit them in place. To reassign this variable from inside
+# a function, you MUST declare `global restart_requested` (see below).
 restart_requested = False
 
 
@@ -22,6 +58,12 @@ def restart_application():
     app.shutdown()
 
 
+# QUIRK (dict "box" trick): Store the counter inside a dictionary instead of a
+# plain int (`count = 0`). Because a dict is mutable (editable in place):
+#   1. Functions can update counter_state["count"] without needing `global`
+#      (they're changing what's INSIDE the box, not reassigning the box).
+#   2. Passing counter_state into build_dashboard() hands over a reference to
+#      the SAME box instead of a stale snapshot copy of the number 0.
 counter_state = {"count": 0}
 
 
@@ -33,15 +75,24 @@ def handle_hardware_reset():
     counter_state["count"] = 0
 
 
+# CALLBACKS (no parentheses!): Pass the function name WITHOUT `()` so we hand
+# over the recipe to run LATER when the Pico sends PRESS or RESET.
+# Writing `handle_hardware_press()` would run it ONCE right now at startup and
+# pass `None` instead of the function. (A `lambda` works the same way when you
+# need to pass arguments — e.g. `lambda: do_thing(x)` wraps the call in a tiny
+# unnamed function so Python waits until the button is clicked to run it.)
 serial_bridge = SerialCounterBridge(
     on_press=handle_hardware_press,
     on_reset=handle_hardware_reset,
 )
 
+# Only ONE USB serial bridge should exist for the whole server.
+# Again, no parentheses — NiceGUI calls these on server start/stop.
 app.on_startup(serial_bridge.start)
 app.on_shutdown(serial_bridge.stop)
 
 
+# HTTP API endpoints (server-level, usable by scripts or external tools)
 @app.post("/api/counter/increment")
 def api_increment_counter():
     counter_state["count"] += 1
@@ -51,6 +102,9 @@ def api_increment_counter():
 @app.post("/api/counter/reset")
 def api_reset_counter():
     counter_state["count"] = 0
+    # Keep the Pico in sync too (safe to call even if no Pico is plugged in;
+    # SerialCounterBridge.send() uses a thread lock and skips if closed).
+    serial_bridge.send("RESET")
     return {"count": counter_state["count"]}
 
 
@@ -59,35 +113,55 @@ def api_get_counter():
     return {"count": counter_state["count"]}
 
 
+# =============================================================================
+# PAGE-LEVEL SETUP
+# Everything inside @ui.page("/") runs FRESH every time a browser tab opens or
+# refreshes. Each tablet/phone gets its own widgets, its own timer, and its own
+# copy of `last_seen_count`, all reading from the shared `counter_state` above.
+# =============================================================================
+
 @ui.page("/")
 def main_page():
     apply_theme()
 
-    # Read the shared local preferences each time a browser loads the page.
+    # Re-read settings.json on every page load so changes apply on refresh.
     try:
         settings = load_settings(SETTINGS_FILE)
     except (OSError, ValueError) as error:
-        ui.notify(f"Could not read settings: {error}. Showing defaults.",
-                  type="warning", multi_line=True)
+        ui.notify(
+            f"Could not read settings: {error}. Showing defaults.",
+            type="warning",
+            multi_line=True,
+        )
+        # QUIRK: Always use .copy() when falling back to a default dict.
+        # Without .copy(), changing `settings` later would accidentally modify
+        # the shared DEFAULT_SETTINGS template for future page loads.
         settings = DEFAULT_SETTINGS.copy()
 
     ui.page_title(settings["application_name"])
+
+    # ui.navigate.reload is passed WITHOUT () so it only reloads the page when
+    # the user clicks Apply in the settings dialog.
     open_settings = build_settings_dialog(
         SETTINGS_FILE, on_apply=ui.navigate.reload
     )
     build_menu_bar(
         restart_application,
         settings_action=open_settings,
-        about_description="NiceGUI Electronics Inventory Lab",
+        about_description="Press Monitor Settings",
     )
 
-    # Optional widgets may not exist. Guard callbacks so hidden components
-    # do not raise errors or prevent inventory records from being saved.
+    # Pre-declare these as None because:
+    #   1. Helper functions below reference them BEFORE the tabs/widgets exist.
+    #   2. Optional tabs/forms might be disabled in settings.json.
+    # Checking `if ... is not None:` prevents crashes when a widget is hidden.
     set_counter_display = None
     set_form_field = None
     reload_inventory = None
     reload_catalog = None
 
+    # Same dict "box" trick as counter_state, scoped to THIS browser tab only.
+    # Lets sync_counter() update the stored value without needing `nonlocal`.
     last_seen_count = {"value": counter_state["count"]}
 
     def sync_counter():
@@ -102,6 +176,10 @@ def main_page():
         sync_counter()
         serial_bridge.send("RESET")  # Also zeroes the Pico when connected
 
+    # WHY A TIMER? Hardware presses (serial_bridge) and API calls (/api/...)
+    # run outside the browser UI loop. They can update counter_state["count"],
+    # but they can't directly redraw a user's screen. Every 0.1s this tab checks
+    # whether the count changed and only updates the UI when it actually differs.
     def poll_counter():
         if counter_state["count"] != last_seen_count["value"]:
             sync_counter()
@@ -112,6 +190,11 @@ def main_page():
         counter_state["count"] += 1
         sync_counter()
 
+    # QUIRK (late lookup / ordering): build_inventory_form() runs BEFORE the
+    # "Reloading Log" tab is created, so `reload_inventory` is still None when
+    # the form is built. Passing this wrapper (just like a multi-line `lambda`)
+    # delays looking up `reload_inventory` until the user actually clicks Save,
+    # by which time all tabs exist and `reload_inventory` has been assigned.
     def refresh_inventory():
         if reload_inventory is not None:
             reload_inventory()
@@ -134,17 +217,24 @@ def main_page():
             )
 
             if settings["show_input_form"]:
+                # build_inventory_form returns two helper functions (a tuple):
+                #   reload_catalog -> refreshes the form's dropdown when Recipes change
+                #   set_form_field -> updates a field (used by sync_counter for Quantity)
                 reload_catalog, set_form_field = build_inventory_form(
-                    target_csv="data/Reloading_Log.csv",
-                    catalog_csv="data/Cartridge_Recipe.csv",
+                    target_csv=RELOADING_LOG_CSV,
+                    catalog_csv=RECIPES_CSV,
                     title="New Entry",
                     on_saved=refresh_inventory,
                 )
 
         if spares_tab is not None:
             with ui.tab_panel(spares_tab):
+                # NOTE: `on_saved=reload_catalog` is passed directly (no wrapper),
+                # which only works because build_inventory_form() already ran above.
+                # If show_input_form is False, reload_catalog stays None and saving
+                # Recipes simply skips refreshing the form.
                 build_csv_editor(
-                    "data/Cartridge_Recipe.csv",
+                    RECIPES_CSV,
                     "Pet Loads:",
                     on_saved=reload_catalog,
                 )
@@ -152,21 +242,40 @@ def main_page():
         if inventory_tab is not None:
             with ui.tab_panel(inventory_tab):
                 reload_inventory = build_csv_editor(
-                    "data/Reloading_Log.csv",
+                    RELOADING_LOG_CSV,
                     "Reloading Log:",
                 )
 
 
+# Only runs when you execute this file directly (`python main.py`), not if
+# another script imports something from it.
 if __name__ == "__main__":
-    ui.run(
-        title="Gipsy Lab",
-        # For private wifi external view
-        host="0.0.0.0",
-        # For public wifi and/or internal viewing only
-        # host="127.0.0.1",
-        port=8081,
-        reload=False,
-        show=False,
-    )
+    # Wrap ui.run() in try / except / finally so Ctrl+C closes cleanly instead
+    # of printing a messy KeyboardInterrupt traceback.
+    try:
+        ui.run(
+            title="Gipsy Lab",
+            # 0.0.0.0 listens on all network interfaces (phone/tablet/Wi-Fi access).
+            # 127.0.0.1 restricts access to the Raspberry Pi itself.
+            host="0.0.0.0",
+            # host="127.0.0.1",
+            port=8081,
+            # Keep reload=False with USB serial hardware so NiceGUI doesn't spawn
+            # an extra watcher process that fights over the serial port.
+            reload=False,
+            # show=False prevents trying to open a desktop browser on a headless Pi.
+            show=False,
+        )
+    except KeyboardInterrupt:
+        # Cancel any pending restart if you manually stopped the app with Ctrl+C.
+        restart_requested = False
+        print("\nPress Monitor stopped (Ctrl+C).")
+    finally:
+        # Always close the USB serial connection on exit, even if shutdown was
+        # interrupted before NiceGUI fired app.on_shutdown. Safe to call twice.
+        serial_bridge.stop()
+
+    # After app.shutdown() exits ui.run(), replace this process with a brand
+    # new copy of itself using the same Python interpreter and arguments.
     if restart_requested:
         os.execv(sys.executable, [sys.executable, *sys.argv])

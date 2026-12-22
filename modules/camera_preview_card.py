@@ -1,3 +1,5 @@
+"""Live USB camera preview card with Start/Stop and snapshot capture."""
+
 import cv2
 import base64
 from pathlib import Path
@@ -6,9 +8,11 @@ import re
 from nicegui import app, ui
 from modules.camera_tools import Camera, discover_cameras
 
+# Path.home() resolves to the current user's home folder (e.g. /home/rye).
 SNAPSHOT_DIR = Path.home() / "Pictures" / "Gipsy_Lab"
 
-# Cameras currently opened by cards in this application
+# SERVER-LEVEL set shared across ALL browser tabs/cards so two tabs cannot try
+# to open the same physical USB camera at the same time.
 active_devices = set()
 
 
@@ -16,6 +20,7 @@ def camera_preview_card(title="Camera", slot_id=None, device=""):
 
     slot_id = slot_id or title
 
+    # Private per-card state (modified inside inner functions using `nonlocal`).
     camera = None
     active_device = None
 
@@ -37,6 +42,7 @@ def camera_preview_card(title="Camera", slot_id=None, device=""):
             camera = None
 
         if active_device is not None:
+            # discard() removes the item if present and does NOT crash if missing.
             active_devices.discard(active_device)
             active_device = None
 
@@ -65,13 +71,14 @@ def camera_preview_card(title="Camera", slot_id=None, device=""):
             ui.notify("Camera is already in use")
             return
 
+        # Reserve the device before connecting so another tab can't grab it mid-setup.
         active_device = device
         active_devices.add(active_device)
 
         try:
             camera = Camera(
                 name=title,
-                device=active_device
+                device=active_device,
             )
 
             camera.connect()
@@ -109,6 +116,8 @@ def camera_preview_card(title="Camera", slot_id=None, device=""):
             "%Y%m%d_%H%M%S_%f"
         )
 
+        # Replace any weird characters (spaces, slashes, etc.) with "_" so the
+        # saved filename is always valid on Linux/Windows/macOS.
         safe_name = re.sub(
             r"[^a-zA-Z0-9_-]", "_", str(slot_id)
         )
@@ -119,6 +128,8 @@ def camera_preview_card(title="Camera", slot_id=None, device=""):
         try:
             SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 
+            # Use frame.copy() so the camera thread replacing self.frame can't
+            # interfere while OpenCV writes the JPEG to disk.
             if not cv2.imwrite(str(filepath), frame.copy()):
                 ui.notify("Image save failed", type="negative")
                 return
@@ -143,7 +154,8 @@ def camera_preview_card(title="Camera", slot_id=None, device=""):
         frame = camera.get_frame()
 
         if frame is not None:
-
+            # Stream live frames straight to the browser without saving temp files:
+            # NumPy image -> JPEG bytes -> base64 text -> HTML data URI.
             success, encoded = cv2.imencode(
                 ".jpg", frame
             )
@@ -178,17 +190,20 @@ def camera_preview_card(title="Camera", slot_id=None, device=""):
 
             toggle_button = ui.button(
                 "Start",
-                on_click=toggle_camera
+                on_click=toggle_camera,
             ).classes("w-20")
 
             capture_button = ui.button(
                 "Capture",
-                on_click=capture_image
+                on_click=capture_image,
             )
 
         capture_button.disable()
 
+    # Runs at ~10 fps while live; returns immediately when stopped (camera is None).
     ui.timer(0.1, update_preview)
 
+    # Register BOTH hooks so the USB camera is always released — whether the
+    # whole server shuts down OR the user simply closes this browser tab.
     app.on_shutdown(release_camera)
     ui.context.client.on_delete(release_camera)

@@ -16,17 +16,20 @@ from modules.settings_store import (
 
 def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
     """Return a function that opens the dialog with the latest saved settings."""
+    # Maps each settings.json key -> its NiceGUI input/select/checkbox widget.
     fields = {}
 
     def logo_options(selected):
         options = {name: name for name in list_logo_files()}
-        # Keep a saved selection visible if its asset was moved or removed.
+        # Keep a saved selection visible if its asset was moved or removed
+        # so opening the dialog doesn't silently blank out the dropdown.
         if selected not in options:
             options[selected] = f"{selected} (missing)"
         return options
 
     def camera_options(selected):
-
+        # Dict unpacking (`**discover_cameras()`) merges the detected USB
+        # cameras into this dropdown dictionary after the "Unassigned" option.
         options = {
             "": "Unassigned",
             **discover_cameras(),
@@ -37,9 +40,7 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
 
         return options
 
-
     def placeholder_options(selected):
-
         options = {
             name: name
             for name in list_placeholder_files()
@@ -50,6 +51,8 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
 
         return options
 
+    # Refreshes dropdown lists AND values every time the dialog opens, so newly
+    # plugged-in USB cameras or added images appear without restarting the app.
     def fill_fields(values):
 
         for key, widget in fields.items():
@@ -57,19 +60,19 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
             if key == "logo_file":
                 widget.set_options(
                     logo_options(values[key]),
-                    value=values[key]
+                    value=values[key],
                 )
 
             elif key.endswith("_device"):
                 widget.set_options(
                     camera_options(values[key]),
-                    value=values[key]
+                    value=values[key],
                 )
 
             elif key.endswith("_placeholder"):
                 widget.set_options(
                     placeholder_options(values[key]),
-                    value=values[key]
+                    value=values[key],
                 )
 
             else:
@@ -79,8 +82,11 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
         try:
             values = load_settings(filename)
         except (OSError, ValueError) as error:
-            ui.notify(f"Could not read settings: {error}. Showing defaults.",
-                      type="warning", multi_line=True)
+            ui.notify(
+                f"Could not read settings: {error}. Showing defaults.",
+                type="warning",
+                multi_line=True,
+            )
             values = DEFAULT_SETTINGS.copy()
         fill_fields(values)
         dialog.open()
@@ -122,7 +128,7 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
             ).classes("w-full")
 
             with ui.grid(columns=2).classes("w-full gap-4"):
-
+                # Builds identical controls for cam1 and cam2 using the key prefix.
                 for slot in ("cam1", "cam2"):
 
                     name_key = f"{slot}_name"
@@ -162,6 +168,10 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
 
             ui.separator()
             with ui.row().classes("w-full items-center justify-end gap-2"):
+                # `lambda:` wrappers do two jobs here:
+                #   1. Prevent running the function while building the dialog.
+                #   2. Ignore the click event object NiceGUI passes to on_click,
+                #      so `save()` uses apply=False instead of receiving an event!
                 ui.button("Restore defaults", on_click=lambda: fill_fields(DEFAULT_SETTINGS)).props("flat")
                 ui.button("Cancel", on_click=dialog.close).props("flat")
                 ui.button("Save", on_click=lambda: save())

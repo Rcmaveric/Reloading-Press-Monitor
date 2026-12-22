@@ -1,10 +1,16 @@
+"""Reusable top menu bar with About, Settings, Restart, and Exit dialogs."""
+
 from nicegui import app, ui
 
+
 def build_menu_bar(restart_action, settings_action=None, about_description=None):
+    # NiceGUI dialogs are built up front (hidden) and shown later by calling
+    # `dialog.open`. Passing `about.open` without `()` hands over the callback.
     # About window
     with ui.dialog() as about:
         with ui.card():
             ui.label("Gipsy Industries").classes("text-2xl")
+            # `or` fallback: uses the default text if about_description is None or "".
             ui.label(about_description or "NiceGUI Electronics Lab")
             ui.label("Brought to you by RCMaveric and his side kick Gipsy")
             ui.label("Hardware-independent demonstration 14 Dec 2026")
@@ -17,6 +23,7 @@ def build_menu_bar(restart_action, settings_action=None, about_description=None)
 
             with ui.row():
                 ui.button("Cancel", on_click=shutdown.close)
+                # No parentheses — only shuts down the server when clicked.
                 ui.button("Exit", on_click=app.shutdown)
 
     with ui.dialog() as restart:
@@ -35,6 +42,7 @@ def build_menu_bar(restart_action, settings_action=None, about_description=None)
                 "flat no-caps dense"
             ).classes("text-white"):
                 with ui.menu():
+                    # Hide the Settings item when no settings_action callback was provided.
                     if settings_action is not None:
                         ui.menu_item("Settings", on_click=settings_action)
                         ui.separator()

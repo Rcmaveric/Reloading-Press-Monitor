@@ -1,16 +1,17 @@
-# To use this call by either build_inventory_form(
-#    target_csv="projects.csv",
-#    catalog_csv="templates.csv",
-#    title="New Project Entry",
-#)
-#
-# or
-#
-# reload_catalog = build_inventory_form(on_saved=lambda: reload_inventory())
+# To use this, call either:
+#   build_inventory_form(
+#       target_csv="projects.csv",
+#       catalog_csv="templates.csv",
+#       title="New Project Entry",
+#   )
+# or:
+#   reload_catalog, set_field = build_inventory_form(
+#       on_saved=lambda: reload_inventory()
+#   )
 
 import csv
-from datetime import date
 from nicegui import ui
+
 
 def build_inventory_form(
     target_csv="data/Reloading_Log.csv",
@@ -19,18 +20,21 @@ def build_inventory_form(
     title="Add Record",
     on_saved=None,
 ):
-    # 1. Read target CSV headers
+    # 1. Read target CSV headers — the form automatically creates one input box
+    #    per column header, so reusing this module on a different CSV just works.
     with open(target_csv, newline="", encoding="utf-8") as file:
         fieldnames = csv.DictReader(file).fieldnames or []
 
-    # 2. Load catalog CSV generically
+    # 2. Load catalog CSV generically (lookup table for prefilling the form)
     def load_catalog():
         with open(catalog_csv, newline="", encoding="utf-8") as file:
             reader = csv.DictReader(file)
             headers = reader.fieldnames or []
+            # Fall back to the first column when key_column isn't specified or missing.
             actual_key = key_column if key_column in headers else (headers[0] if headers else None)
             if actual_key is None:
                 return {}, None
+            # Dict comprehension: maps {key_value: full_row_dict}, skipping blank keys.
             return {
                 row[actual_key]: row
                 for row in reader
@@ -38,13 +42,15 @@ def build_inventory_form(
             }, actual_key
 
     catalog, active_key = load_catalog()
+    # Maps each CSV column name -> its NiceGUI input widget.
     fields = {}
 
-    # Display only the key (e.g., Part ID)
+    # Display only the key (e.g., Part ID / Recipe Name) in the dropdown.
     def make_options(data):
         return {key: key for key in data.keys()}
 
-    # 3. Prefill any matching columns as strings
+    # 3. Prefill any matching columns as strings when a catalog item is picked.
+    #    NiceGUI passes an event object; event.value is the selected key (or None).
     def select_item(event):
         if event.value is None:
             clear_form(reset_selector=False)
@@ -52,6 +58,7 @@ def build_inventory_form(
 
         row = catalog.get(event.value, {})
         for col, widget in fields.items():
+            # Convert to str because CSV values/widgets expect text values here.
             widget.set_value(str(row.get(col, "")))
 
     def clear_form(reset_selector=True):
@@ -61,6 +68,8 @@ def build_inventory_form(
             widget.set_value("")
 
     def reload_catalog():
+        # `nonlocal` lets this inner function replace `catalog` and `active_key`
+        # inside build_inventory_form() instead of creating new local variables.
         nonlocal catalog, active_key
         catalog, active_key = load_catalog()
         selector.set_options(make_options(catalog), value=None)
@@ -75,7 +84,8 @@ def build_inventory_form(
             col: "" if widget.value is None else str(widget.value)
             for col, widget in fields.items()
         }
-    
+
+        # Mode "a" appends a single row; newline="" prevents blank lines in CSVs.
         with open(target_csv, "a", newline="", encoding="utf-8") as file:
             writer = csv.DictWriter(file, fieldnames=fieldnames)
             writer.writerow(record)
@@ -88,6 +98,7 @@ def build_inventory_form(
         ui.notify("Record saved")
 
     def copy_record():
+        # Tab-separated text pastes straight into Excel / Google Sheets columns.
         text = "\t".join(
             str(widget.value) if widget.value is not None else ""
             for widget in fields.values()
@@ -102,9 +113,13 @@ def build_inventory_form(
         # Single horizontal row (scrolls horizontally if narrower than the screen)
         with ui.row().classes("w-full justify-center items-end gap-3 flex-nowrap overflow-x-auto pb-2"):
             for col in fieldnames:
+                # Any column with "date" in its header automatically gets a calendar popup.
                 if "date" in col.lower():
                     with ui.input(label=col, value="").classes("w-36 shrink-0") as date_input:
+                        # `no-parent-event` keeps the menu from auto-toggling weirdly;
+                        # we open/close it explicitly via menu.open / menu.close below.
                         with ui.menu().props("no-parent-event") as menu:
+                            # Two-way binding between the calendar picker and the text box.
                             with ui.date().bind_value(date_input):
                                 with ui.row().classes("justify-end"):
                                     ui.button("Close", on_click=menu.close).props("flat")
@@ -117,19 +132,22 @@ def build_inventory_form(
 
         with ui.row().classes("w-full justify-center gap-2 mt-2"):
             selector = ui.select(
-                            options=make_options(catalog),
-                            label="Part" or "Select",
-                            clearable=True,
-                            on_change=select_item,
-                        ).classes("w-50 shrink-0")
+                options=make_options(catalog),
+                label="Loads",
+                clearable=True,
+                on_change=select_item,
+            ).classes("w-50 shrink-0")
             ui.button("Clear", on_click=clear_form)
             ui.button("Copy", on_click=copy_record)
             ui.button("Save Record", on_click=save_record)
-            
-            #ui.button("Reload Catalog", on_click=reload_catalog)
 
+            # ui.button("Reload Catalog", on_click=reload_catalog)
+
+    # Helper returned to callers (e.g. main.py pushes the live press count into "Quantity").
     def set_field(column_name, value):
         if column_name in fields:
             fields[column_name].set_value(str(value))
 
+    # Returns two callbacks as a tuple: main.py unpacks them with
+    # `reload_catalog, set_form_field = build_inventory_form(...)`.
     return reload_catalog, set_field

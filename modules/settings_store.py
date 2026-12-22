@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 
 
+# Master template of every allowed setting and its default value/type.
+# validate_settings() uses this dict to fill missing keys AND enforce types.
 DEFAULT_SETTINGS = {
     "application_name": "Gipsy Industries: Computer",
     "logo_file": "logo.png",
@@ -27,6 +29,7 @@ DEFAULT_SETTINGS = {
     "show_inventory_tab": True,
 }
 
+# Choice dictionaries map {saved_value: label_shown_in_settings_ui}.
 CAMERA_MODES = {
     "disabled": "Disabled — omit the camera panel",
     "placeholder": "Placeholders — show sample images",
@@ -48,11 +51,17 @@ TAB_OPTIONS = {
 }
 
 
+# Project root's `assets/` folder anchored to this file's location
+# (settings_store.py is inside modules/, so .parent.parent is the project root).
+ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
+
+# Set (not list) for fast membership checks (`suffix in LOGO_EXTENSIONS`).
 LOGO_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
 
 
 def is_logo_filename(name):
     """Accept only local image basenames beginning with 'logo'."""
+    # Blocks path separators (/ and \) so a crafted setting can't point outside assets/.
     return (
         isinstance(name, str)
         and "/" not in name
@@ -63,31 +72,34 @@ def is_logo_filename(name):
     )
 
 
-def resolve_logo_file(name, assets_dir="assets"):
+def resolve_logo_file(name, assets_dir=ASSETS_DIR):
     """Find a logo within the assets directory, or return None if unavailable."""
     if not is_logo_filename(name):
         return None
 
     root = Path(assets_dir).resolve()
     path = root / name
+    # Second safety check: verify the resolved file still lives directly inside root.
     if path.is_file() and path.resolve().parent == root:
         return path
     return None
 
 
-def list_logo_files(assets_dir="assets"):
+def list_logo_files(assets_dir=ASSETS_DIR):
     """Discover logo images each time the settings dialog is opened."""
     root = Path(assets_dir)
     if not root.is_dir():
         return []
+    # key=str.casefold sorts alphabetically while ignoring uppercase/lowercase.
     return sorted(
         (path.name for path in root.iterdir()
          if resolve_logo_file(path.name, root) is not None),
         key=str.casefold,
     )
 
-def list_placeholder_files(assets_dir="assets"):
 
+def list_placeholder_files(assets_dir=ASSETS_DIR):
+    """Return sorted image filenames directly inside assets_dir."""
     root = Path(assets_dir)
 
     if not root.is_dir():
@@ -101,15 +113,21 @@ def list_placeholder_files(assets_dir="assets"):
         and path.resolve().parent == root.resolve()
     )
 
+
 def validate_settings(values):
     """Fill missing preferences with defaults; reject invalid known values."""
     if not isinstance(values, dict):
         raise ValueError("Settings must be a JSON object")
 
+    # Always copy DEFAULT_SETTINGS so edits don't mutate the shared template.
     settings = DEFAULT_SETTINGS.copy()
     for key, default in DEFAULT_SETTINGS.items():
         if key in values:
             value = values[key]
+            # QUIRK: Using `type(value) is not type(default)` instead of
+            # `isinstance()` is intentional! In Python, `bool` is a subclass of
+            # `int`, so isinstance(True, int) is True. Exact type matching
+            # rejects saving 1 for a bool or True for an int.
             if type(value) is not type(default):
                 raise ValueError(f"Invalid value for {key}")
             settings[key] = value
@@ -128,6 +146,7 @@ def validate_settings(values):
 def load_settings(filename):
     path = Path(filename)
     if not path.exists():
+        # Return a fresh copy so callers can't accidentally mutate DEFAULT_SETTINGS.
         return DEFAULT_SETTINGS.copy()
 
     with path.open(encoding="utf-8") as file:
@@ -139,6 +158,8 @@ def save_settings(filename, values):
     settings = validate_settings(values)
     path = Path(filename)
     path.parent.mkdir(parents=True, exist_ok=True)
+    # Write to a .tmp file first, then swap it in place (atomic replace) so a
+    # crash or power loss mid-write won't corrupt settings.json.
     temp = path.with_suffix(path.suffix + ".tmp")
 
     with temp.open("w", encoding="utf-8") as file:
