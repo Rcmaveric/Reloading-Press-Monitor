@@ -8,7 +8,7 @@ from lcd_2004 import I2cLcd
 
 # --- Pin Config (Raspberry Pi Pico GP numbers) ---
 COUNT_PIN = 14
-RESET_PIN = 15
+RESET_PIN = 17
 # GP4 (SDA) and GP5 (SCL) belong to hardware bus I2C(0) on the Pico.
 # If you move these on another project, match the Pico pinout for I2C(0) or I2C(1).
 I2C_SDA_PIN = 4
