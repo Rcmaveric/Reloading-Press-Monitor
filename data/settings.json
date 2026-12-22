@@ -15,5 +15,10 @@
     "show_level": true,
     "show_input_form": true,
     "show_spares_tab": true,
-    "show_inventory_tab": true
+    "show_inventory_tab": true,
+    "show_warning_low_cases": true,
+    "show_warning_low_powder": true,
+    "show_warning_low_primers": true,
+    "show_warning_low_bullets": true,
+    "show_warning_binding": true
 }

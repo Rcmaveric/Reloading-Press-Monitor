@@ -27,6 +27,14 @@ DEFAULT_SETTINGS = {
     "show_input_form": True,
     "show_spares_tab": True,
     "show_inventory_tab": True,
+
+    # Individual warning toggles (default True so older settings.json files
+    # load smoothly with all warnings visible until you toggle them off).
+    "show_warning_low_cases": True,
+    "show_warning_low_powder": True,
+    "show_warning_low_primers": True,
+    "show_warning_low_bullets": True,
+    "show_warning_binding": True,
 }
 
 # Choice dictionaries map {saved_value: label_shown_in_settings_ui}.
@@ -48,6 +56,16 @@ DASHBOARD_OPTIONS = {
 TAB_OPTIONS = {
     "show_spares_tab": "Spare Parts",
     "show_inventory_tab": "Inventory",
+}
+
+# Individual warning toggles shown inside Settings and used by dashboard.py.
+# To add/remove a warning later, update BOTH DEFAULT_SETTINGS above and this dict.
+WARNING_OPTIONS = {
+    "show_warning_low_cases": "Low Cases",
+    "show_warning_low_powder": "Low Powder",
+    "show_warning_low_primers": "Low Primers",
+    "show_warning_low_bullets": "Low Bullets",
+    "show_warning_binding": "Binding",
 }
 
 

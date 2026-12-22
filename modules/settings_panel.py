@@ -7,6 +7,7 @@ from modules.settings_store import (
     DASHBOARD_OPTIONS,
     DEFAULT_SETTINGS,
     TAB_OPTIONS,
+    WARNING_OPTIONS,
     list_logo_files,
     load_settings,
     save_settings,
@@ -159,6 +160,16 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
             with ui.grid(columns=2).classes("w-full gap-1"):
                 for key, label in DASHBOARD_OPTIONS.items():
                     fields[key] = ui.checkbox(label, value=DEFAULT_SETTINGS[key])
+
+            # Individual warning toggles — automatically gray out when the master
+            # "Warnings & Cautions" checkbox above is unchecked (same NiceGUI
+            # data-binding trick used in slider_card.py!).
+            ui.label("Individual warnings").classes("text-sm text-grey mt-1")
+            with ui.grid(columns=2).classes("w-full gap-1 pl-4"):
+                for key, label in WARNING_OPTIONS.items():
+                    checkbox = ui.checkbox(label, value=DEFAULT_SETTINGS[key])
+                    checkbox.bind_enabled_from(fields["show_status_indicators"], "value")
+                    fields[key] = checkbox
 
             ui.separator()
             ui.label("Tab visibility").classes("font-medium")

@@ -3,7 +3,7 @@
 from nicegui import ui
 from modules.widgets import counter_card, logo_card, progress_card
 from modules.status_panel import build_status_panel
-from modules.settings_store import DEFAULT_SETTINGS, resolve_logo_file
+from modules.settings_store import DEFAULT_SETTINGS, WARNING_OPTIONS, resolve_logo_file
 
 
 def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=None):
@@ -14,12 +14,29 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
     ui.label(settings["application_name"]).classes("text-2xl")
     ui.separator()
 
+    # Only show the Warnings & Cautions card if the master switch is on AND at
+    # least one individual warning is enabled (avoids drawing an empty card).
+    enabled_warnings = (
+        {
+            # `label=label` freezes each iteration's text inside the lambda —
+            # without it, every button would notify using the LAST label!
+            label: (lambda label=label: ui.notify(f"{label} acknowledged"))
+            for key, label in WARNING_OPTIONS.items()
+            if settings[key]
+        }
+        if settings["show_status_indicators"]
+        else {}
+    )
+
     set_counter_display = None
     # Skip creating an empty row if every dashboard component is toggled off.
     # `any(...)` stops as soon as it finds the first True setting.
-    if not any(settings[key] for key in (
-        "show_counter", "show_logo", "show_status_indicators", "show_level"
-    )):
+    if not (
+        settings["show_counter"]
+        or settings["show_logo"]
+        or enabled_warnings
+        or settings["show_level"]
+    ):
         return set_counter_display
 
     with ui.row().classes("w-full justify-center items-stretch gap-4"):
@@ -37,7 +54,7 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
             # Temporary button to simulate a count event (uses the passed-in on_increment).
             # ui.button("+1 Test Count", on_click=on_increment)
 
-        if settings["show_logo"] or settings["show_status_indicators"]:
+        if settings["show_logo"] or enabled_warnings:
             with ui.column().classes("w-[900px] items-stretch gap-2"):
                 if settings["show_logo"]:
                     logo_path = resolve_logo_file(settings["logo_file"])
@@ -47,17 +64,8 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
                         with ui.card().classes("w-full items-center"):
                             ui.label("Logo image unavailable")
 
-                if settings["show_status_indicators"]:
-                    # Each value is a `lambda` (a tiny unnamed function) so
-                    # ui.notify() waits until that indicator is clicked instead
-                    # of firing immediately while building the page.
-                    build_status_panel({
-                        "Indicator 1": lambda: ui.notify("Indicator 1 acknowledged"),
-                        "Indicator 2": lambda: ui.notify("Indicator 2 acknowledged"),
-                        "Indicator 3": lambda: ui.notify("Indicator 3 acknowledged"),
-                        "Indicator 4": lambda: ui.notify("Indicator 4 acknowledged"),
-                        "Indicator 5": lambda: ui.notify("Indicator 5 acknowledged"),
-                    })
+                if enabled_warnings:
+                    build_status_panel(enabled_warnings)
 
         if settings["show_level"]:
             progress_card("Volume Level", 0.5, width="w-72")
