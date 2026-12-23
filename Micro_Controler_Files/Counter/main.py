@@ -18,8 +18,8 @@ LCD_ADDR = 0x27  # Change to 0x3F if i2c.scan() returned 0x3f
 # --- Hardware Setup ---
 # PULL_DOWN keeps each pin solidly at 0 until the button connects it to 3.3V
 # (prevents "floating" electrical noise from causing phantom counts).
-count_btn = Pin(COUNT_PIN, Pin.IN, Pin.PULL_DOWN)
-reset_btn = Pin(RESET_PIN, Pin.IN, Pin.PULL_DOWN)
+count_btn = Pin(COUNT_PIN, Pin.IN, Pin.PULL_UP)
+reset_btn = Pin(RESET_PIN, Pin.IN, Pin.PULL_UP)
 
 # freq=400000 = 400 kHz Fast-Mode I2C (if a long wire causes garbled text, try 100000).
 i2c = I2C(0, sda=Pin(I2C_SDA_PIN), scl=Pin(I2C_SCL_PIN), freq=400000)
@@ -43,7 +43,7 @@ def update_lcd(count):
     lcd.write_line(0, "Gipsy Lab Counter")
     lcd.write_line(1, "-" * 20)
     lcd.write_line(2, f"Count: {count:04d}")
-    lcd.write_line(3, "GP14:+1   GP15:Reset")
+    lcd.write_line(3, "GP14:+1   GP17:Reset")
 
 
 # Draw initial screen
