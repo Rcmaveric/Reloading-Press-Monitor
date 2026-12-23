@@ -94,3 +94,55 @@ An un-throttled `while True:` polling loop (or high-frequency software PWM) runs
 - **Tkinter image GC trap:** keep `widget.image = photo` so Python's garbage collector doesn't erase displayed images.
 - **`sys.orig_argv[1:]` (Python 3.10+):** preserves `-m` when restarting a module launched with `python3 -m ...`.
 - **`.gitignore` gotcha:** `.gitignore` only ignores *untracked* files. Run `git rm -r --cached <path>` to stop tracking files committed before the rule existed.
+- **Chained comparisons:** `8_000 <= reading <= 20_000` checks if `reading` is in the middle (`reading > 8_000 >= 20_000` means `(reading > 8_000) and (8_000 >= 20_000)`, which is always `False`!).
+
+---
+
+## 7. Control Flow: `if`, `elif`, `else`, and `match / case`
+
+### `if` vs. `elif` vs. `else`
+- **Separate `if` + `if` (independent):** Python checks **every** `if`, even if the earlier one was `True`.
+  - Use when **multiple things can be true at the same time** (e.g., checking two separate buttons or two independent relays).
+- **`if` + `elif` ("else if", mutually exclusive):** Python picks the **first** `True` branch and skips the rest.
+  - Use when **only one zone or state applies** (e.g., Dark / Ambient / Bright on an LDR).
+- **`else:` (catch-all):** max one at the end; runs only if every `if`/`elif` above was `False`.
+- **Why multi-relay code needed every combo:** with two independent inputs (`ldr1`, `ldr2`), writing separate `if`s can fight over the same relays, whereas `if / elif / else` guarantees exactly one state wins — *or* even cleaner, control each relay with its own independent `if/else` (`if ldr1_dark: relay1.on() else: relay1.off()`).
+
+### `match` / `case` (Python 3.10+, like C/Arduino `switch` / `case`)
+Use `match / case` when comparing **one variable** against several exact values or patterns:
+
+```python
+match command:
+    case "PING":
+        print("PONG")
+    case "LED ON" | "ON":       # `|` means OR — either string matches!
+        led.on()
+    case "LED OFF" | "OFF":
+        led.off()
+    case _:                     # `_` is the wildcard catch-all (like `else:`)
+        print("Unknown command:", command)
+```
+
+- **How it reads:** Python checks each `case` top to bottom, runs the **first** match, and stops (no `break` needed — unlike C/Arduino!).
+- **Bonus trick — guard with `if`:** `case x if x < 8_000: ...` matches only if the condition is also `True`.
+- **MicroPython heads-up:** `match / case` is **not** supported on MicroPython yet (Pico will throw `SyntaxError`) — use `if / elif / else` on the Pico, and `match / case` in regular Python 3.10+ on the Pi!
+
+### Quick one-liner ("ternary")
+For short either/or choices:
+```python
+label = "PRESSED" if pressed else "RELEASED"
+```
+
+---
+
+## 8. Hardware Lessons from the Bench
+
+- **`RP2350-E9` silicon erratum (Pico 2 / Pico 2 W):** internal `Pin.PULL_DOWN` can latch at ~2.1–2.2V (stuck reading `1`) after a pin is driven to `3.3V` and released.
+  - **Fix 1 (best):** use **`Pin.PULL_UP`** + switch to **`GND`** (active-low: `pressed = (btn.value() == 0)`). Completely immune to E9, and safer on metal frames since switch wires only carry `GND`.
+  - **Fix 2:** keep `Pin.PULL_DOWN` + add an external **`4.7kΩ–10kΩ`** resistor from the GPIO pin to `GND`.
+- **LDR voltage divider (`3.3V` → LDR → `GP26` → `R_fixed` → `GND`):**
+  - Pick `R_fixed` roughly halfway between dark and light resistance (`10 kΩ` is the sweet spot for most hobby LDRs).
+  - Always feed from **`3.3V` (Pin 36)** — never `5V`.
+  - Use **hysteresis (deadband)** (two thresholds, e.g. `ON < 8_000`, `OFF > 13_000`) so relays never chatter near the boundary.
+  - Remember: in MicroPython, `read_u16()` must be called **inside** `while True:` to get fresh readings!
+- **REPL vs. USB serial app:** a Pico only has **one** USB serial port (`/dev/ttyACM0`). Disconnect MicroPico/REPL before running the Pi's GUI app, and wire a momentary button between **`RUN` (Pin 30)** and **`GND` (Pin 28)** for painless hard resets.

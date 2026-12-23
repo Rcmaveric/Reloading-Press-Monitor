@@ -16,8 +16,8 @@ I2C_SCL_PIN = 5
 LCD_ADDR = 0x27  # Change to 0x3F if i2c.scan() returned 0x3f
 
 # --- Hardware Setup ---
-# PULL_DOWN keeps each pin solidly at 0 until the button connects it to 3.3V
-# (prevents "floating" electrical noise from causing phantom counts).
+# RP2350-9 Bug. When a pin in PULL_Down is trigger by an Active-high. Pin doesnt return to zero. 
+# the pin stays at 2.3VDC. Switch to PULL_UP and use an Active high signal to trip.
 count_btn = Pin(COUNT_PIN, Pin.IN, Pin.PULL_UP)
 reset_btn = Pin(RESET_PIN, Pin.IN, Pin.PULL_UP)
 
