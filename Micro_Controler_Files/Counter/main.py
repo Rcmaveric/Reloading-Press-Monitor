@@ -40,7 +40,7 @@ poll.register(sys.stdin, select.POLLIN)
 
 def update_lcd(count):
     """Redraw all four LCD lines (note: count is zero-padded to 4 digits)."""
-    lcd.write_line(0, "Gipsy Lab Counter")
+    lcd.write_line(0, "Cartridge Counter")
     lcd.write_line(1, "-" * 20)
     lcd.write_line(2, f"Count: {count:04d}")
     lcd.write_line(3, "GP14:+1   GP17:Reset")

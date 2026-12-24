@@ -42,3 +42,27 @@ flowchart LR
     GND --> SW1["SW1"] --> GP14["GP14 (Pin 19)"]
     GND --> SW2["SW2"] --> GP17["GP17 (Pin 22)"]
 ```
+
+# Hardware Wiring: Pico Test Bread Board
+
+## Pinout Connections
+| Board Pin | GPIO / Function | Wire Color | Destination Component | Component Pin | Notes / Voltage |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Pin 4 | GP 2 / Vibration Motor | Grey | Vib Motor 1 | In | External powere / Active High|
+| Pin 5 | GP 3 / Vibration Motor | Grey | Vib Motor 2 | In | External powere / Active High|
+| Pin 6 | GP4 (I2C0 SDA) | Orang | 16x2 I2C LCD | SDA | 3.3V logic |
+| Pin 7 | GP5 (I2C0 SCL) | Yellow | 16x2 I2C LCD | SCL | 3.3V logic |
+| Pin 9 | GP 6 / Increase | Brown | White Switch | Top Row | Active-Low |
+| Pin 10 | GP 7 / Decrease | Orange | Blue Switch | Top Row | Active-Low |
+| Pin 11 | GP 8 / Increase | Yellow | Grey Switch | Top Row | Active-Low |
+| Pin 12 | GP 9 / Decrease | Orange | Black Switch | Top Row | Active-Low |
+| Pin 19 | GP14 / Counter | Yellow | Switch | Top Row | Active-Low |
+| Pin 22 | GP17 / Reset Counter | Yellow | Switch | Top Row | Active-Low |
+| Pin 24 | GP18 / LED3 | Yellow | Yellow LED | Positive Leg | For Simulations|
+| Pin 25 | GP19 / LED2 | Green | Red LED | Positive Leg | For simulations |
+| Pin 26 | GP20 / LED1 | Blue | Blue LED | Positive Leg | For Simulations |
+| Pin 27 | GP 21 / Buzzer Signal | Yellows | Active Buzzer Module | signal | Active HIgh to turn on moduel|
+| Pin 30 | RUN / Board Hard Reset | Grey | Yellow Switch | Top Row | Active Low|
+| Pin 31 | GP 26 / LDR3 | Purple | LDR3 | TP3 | Voltage divider TP| 
+| Pin 32 | GP 27 / LDR2 | Grey | LDR2 | TP2 | Voltage divider TP|
+| Pin 34 | GP 28 / LDR1 | White | LDR1 | TP1 | Voltage divider TP| 
