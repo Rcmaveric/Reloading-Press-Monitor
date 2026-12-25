@@ -5,7 +5,6 @@
 from pathlib import Path
 import os
 import sys
-
 from nicegui import ui, app
 
 # Center dashboard (counter readout and press/reset buttons)
@@ -66,6 +65,26 @@ def restart_application():
 #      the SAME box instead of a stale snapshot copy of the number 0.
 counter_state = {"count": 0}
 
+# Assigns each Pico's unique USB serial number so both boards can be plugged in
+# at the same time without swapping ports. Update these if you replace a board.
+COUNTER_PICO_SN = "7ab473762aeb446f"
+FEEDER_PICO_SN = "e665983523915d36"
+
+# Shared dict "box" mirroring the Feeder Pico's STATE:{...} JSON payload.
+feeder_state = {
+    "case_pct": 0,
+    "case_auto": 0,
+    "case_low": 0,
+    "case_empty": 0,
+    "bullet_pct": 0,
+    "bullet_auto": 0,
+    "bullet_low": 0,
+    "bullet_empty": 0,
+}
+
+def handle_feeder_state(data):
+    feeder_state.update(data)
+
 
 def handle_hardware_press():
     counter_state["count"] += 1
@@ -84,12 +103,18 @@ def handle_hardware_reset():
 serial_bridge = SerialCounterBridge(
     on_press=handle_hardware_press,
     on_reset=handle_hardware_reset,
+    serial_number=COUNTER_PICO_SN,
+)
+feeder_bridge = SerialCounterBridge(
+    on_state=handle_feeder_state,
+    serial_number=FEEDER_PICO_SN,
 )
 
-# Only ONE USB serial bridge should exist for the whole server.
 # Again, no parentheses — NiceGUI calls these on server start/stop.
 app.on_startup(serial_bridge.start)
 app.on_shutdown(serial_bridge.stop)
+app.on_startup(feeder_bridge.start)
+app.on_shutdown(feeder_bridge.stop)
 
 
 # HTTP API endpoints (server-level, usable by scripts or external tools)
@@ -117,7 +142,8 @@ def api_get_counter():
 # PAGE-LEVEL SETUP
 # Everything inside @ui.page("/") runs FRESH every time a browser tab opens or
 # refreshes. Each tablet/phone gets its own widgets, its own timer, and its own
-# copy of `last_seen_count`, all reading from the shared `counter_state` above.
+# copies of `last_seen_count` / `last_seen_feeder`, all reading from the shared
+# `counter_state` and `feeder_state` dicts above.
 # =============================================================================
 
 @ui.page("/")
@@ -159,6 +185,9 @@ def main_page():
     set_form_field = None
     reload_inventory = None
     reload_catalog = None
+    slider_controls = {}
+    warning_setters = {}
+    last_seen_feeder = {"value": None}  # None forces an initial sync on page load!
 
     # Same dict "box" trick as counter_state, scoped to THIS browser tab only.
     # Lets sync_counter() update the stored value without needing `nonlocal`.
@@ -176,19 +205,72 @@ def main_page():
         sync_counter()
         serial_bridge.send("RESET")  # Also zeroes the Pico when connected
 
-    # WHY A TIMER? Hardware presses (serial_bridge) and API calls (/api/...)
-    # run outside the browser UI loop. They can update counter_state["count"],
+    # Maps the Pico's two 0/1 flags to the 3-state string status_button() expects.
+    def status_for(low, empty):
+        if empty:
+            return "empty"
+        if low:
+            return "low"
+        return "ok"
+
+    # WHY A TIMER? Hardware events (serial_bridge / feeder_bridge) and API calls
+    # (/api/...) run outside the browser UI loop. They can update shared dicts,
     # but they can't directly redraw a user's screen. Every 0.1s this tab checks
-    # whether the count changed and only updates the UI when it actually differs.
+    # whether either dict changed and only updates the UI when something differs.
     def poll_counter():
         if counter_state["count"] != last_seen_count["value"]:
             sync_counter()
+        if feeder_state != last_seen_feeder["value"]:
+            sync_feeder()
 
     ui.timer(0.1, poll_counter)
 
     def increment_counter():
         counter_state["count"] += 1
         sync_counter()
+
+    # Syncs this tab's feeder sliders, Auto switches, and warning buttons from
+    # feeder_state. .copy() is required so last_seen_feeder keeps a snapshot
+    # instead of pointing at the exact same live dict (which would always match!).
+    def sync_feeder():
+        last_seen_feeder["value"] = feeder_state.copy()
+        if "case" in slider_controls:
+            set_case_speed, set_case_auto = slider_controls["case"]
+            set_case_speed(feeder_state["case_pct"])
+            set_case_auto(feeder_state["case_auto"])
+        if "bullet" in slider_controls:
+            set_bullet_speed, set_bullet_auto = slider_controls["bullet"]
+            set_bullet_speed(feeder_state["bullet_pct"])
+            set_bullet_auto(feeder_state["bullet_auto"])
+        if "Low Cases" in warning_setters:
+            warning_setters["Low Cases"](status_for(feeder_state["case_low"], feeder_state["case_empty"]))
+        if "Low Bullets" in warning_setters:
+            warning_setters["Low Bullets"](status_for(feeder_state["bullet_low"], feeder_state["bullet_empty"]))
+
+    # Anti-ping-pong rule: updating a slider/switch from Python still fires
+    # on_change, so only send a command back to the Pico when the value differs.
+    def send_case_speed(pct):
+        if pct != feeder_state["case_pct"]:
+            feeder_bridge.send(f"CASE_SPEED:{pct}")
+
+    def send_case_auto(enabled):
+        if int(enabled) != feeder_state["case_auto"]:
+            feeder_bridge.send(f"CASE_AUTO:{int(enabled)}")
+
+    def send_bullet_speed(pct):
+        if pct != feeder_state["bullet_pct"]:
+            feeder_bridge.send(f"BULLET_SPEED:{pct}")
+
+    def send_bullet_auto(enabled):
+        if int(enabled) != feeder_state["bullet_auto"]:
+            feeder_bridge.send(f"BULLET_AUTO:{int(enabled)}")
+
+    def handle_warning_reset(label):
+        # RESET_LATCH clears both feeder latches on the Pico (same as GP12).
+        if label in ("Low Cases", "Low Bullets"):
+            feeder_bridge.send("RESET_LATCH")
+        else:
+            ui.notify(f"{label} acknowledged")
 
     # QUIRK (late lookup / ordering): build_inventory_form() runs BEFORE the
     # "Reloading Log" tab is created, so `reload_inventory` is still None when
@@ -207,13 +289,22 @@ def main_page():
     with ui.tab_panels(tabs, value=dashboard_tab).classes("w-full"):
 
         with ui.tab_panel(dashboard_tab).classes("p-0"):
-            build_image_panel(settings=settings)
+            slider_controls = build_image_panel(
+                settings=settings,
+                on_case_speed=send_case_speed,
+                on_case_auto=send_case_auto,
+                on_case_feed=lambda active: feeder_bridge.send(f"CASE_FEED:{int(active)}"),
+                on_bullet_speed=send_bullet_speed,
+                on_bullet_auto=send_bullet_auto,
+                on_bullet_feed=lambda active: feeder_bridge.send(f"BULLET_FEED:{int(active)}"),
+            )
 
-            set_counter_display = build_dashboard(
+            set_counter_display, warning_setters = build_dashboard(
                 counter_state,
                 on_reset=reset_counter,
                 on_increment=increment_counter,
                 settings=settings,
+                on_warning_reset=handle_warning_reset,
             )
 
             if settings["show_input_form"]:
@@ -274,6 +365,7 @@ if __name__ == "__main__":
         # Always close the USB serial connection on exit, even if shutdown was
         # interrupted before NiceGUI fired app.on_shutdown. Safe to call twice.
         serial_bridge.stop()
+        feeder_bridge.stop()
 
     # After app.shutdown() exits ui.run(), replace this process with a brand
     # new copy of itself using the same Python interpreter and arguments.

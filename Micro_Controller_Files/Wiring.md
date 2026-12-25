@@ -26,10 +26,6 @@ I2C_SCL_PIN = 5
 LCD_ADDR = 0x27  # Change to 0x3F if i2c.scan() returned 0x3f
 """
 
-from machine import Pin, I2C
-
-i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=400000)
-feeder_relay = Pin(15, Pin.OUT)
 ```
 
 ```mermaid
@@ -56,6 +52,10 @@ flowchart LR
 | Pin 10 | GP 7 / Decrease | Orange | Blue Switch | Top Row | Active-Low |
 | Pin 11 | GP 8 / Increase | Yellow | Grey Switch | Top Row | Active-Low |
 | Pin 12 | GP 9 / Decrease | Orange | Black Switch | Top Row | Active-Low |
+| Pin 14 | GP 10 / Run | Green | Green Switch| Top Row | Active-Low|
+| Pin 15 | GP 11 / Run | Blue | Green Switch | Top Row | Active-Low|
+| Pin 16 | GP 12 / On or Off | Purple | Toggle Switch, Center pin to ground | Left | Active-Low, right pin not used|
+| Pin 17 | GP 13 / On or Off | Grey | Toggle Switch, Center pin to ground | Left | Active-Low, right pin not used|
 | Pin 19 | GP14 / Counter | Yellow | Switch | Top Row | Active-Low |
 | Pin 22 | GP17 / Reset Counter | Yellow | Switch | Top Row | Active-Low |
 | Pin 24 | GP18 / LED3 | Yellow | Yellow LED | Positive Leg | For Simulations|
@@ -65,4 +65,4 @@ flowchart LR
 | Pin 30 | RUN / Board Hard Reset | Grey | Yellow Switch | Top Row | Active Low|
 | Pin 31 | GP 26 / LDR3 | Purple | LDR3 | TP3 | Voltage divider TP| 
 | Pin 32 | GP 27 / LDR2 | Grey | LDR2 | TP2 | Voltage divider TP|
-| Pin 34 | GP 28 / LDR1 | White | LDR1 | TP1 | Voltage divider TP| 
+| Pin 34 | GP 28 / LDR1 | White | LDR1 | TP1 | Voltage divider TP|

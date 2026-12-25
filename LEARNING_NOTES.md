@@ -146,3 +146,40 @@ label = "PRESSED" if pressed else "RELEASED"
   - Use **hysteresis (deadband)** (two thresholds, e.g. `ON < 8_000`, `OFF > 13_000`) so relays never chatter near the boundary.
   - Remember: in MicroPython, `read_u16()` must be called **inside** `while True:` to get fresh readings!
 - **REPL vs. USB serial app:** a Pico only has **one** USB serial port (`/dev/ttyACM0`). Disconnect MicroPico/REPL before running the Pi's GUI app, and wire a momentary button between **`RUN` (Pin 30)** and **`GND` (Pin 28)** for painless hard resets.
+
+---
+
+## 9. NiceGUI Basics Cheat-Sheet
+
+Plain-English guide to how NiceGUI builds screens and talks to your Python code:
+
+### Building the layout (`with ...:`)
+- Anything indented inside a `with` block lives **inside** that container on screen:
+  - `with ui.card():` — draws a card box around the widgets inside.
+  - `with ui.row():` — lines widgets up side by side.
+  - `with ui.column():` — stacks widgets top to bottom.
+- Put `return ...` **outside** (unindented below) the `with` block so it's obvious the layout is done before returning.
+
+### `.classes(...)` vs. `.props(...)`
+- **`.classes(...)`** controls **look & layout** (Tailwind CSS): width (`w-40`), height (`h-48`), spacing (`gap-3`), centering (`items-center justify-center`), text size (`text-2xl`), and `select-none` (stops tablet long-press from highlighting text).
+- **`.props(...)`** controls **widget behavior/options** (Quasar): e.g. `"vertical reverse label"` on a `ui.slider` flips it upright and shows the bubble readout.
+
+### Events & What `e` Is
+- **`on_click=`** fires once when a button is tapped (good for Reset or Save).
+- **`on_change=`** fires whenever a slider or switch moves. NiceGUI hands your callback an **event envelope (`e`)**, and **`e.value`** is the new value inside it (a number for a slider, `True`/`False` for a switch).
+- **`.on("event_name", fn)`** attaches lower-level browser events — great for momentary **press-and-hold** buttons (like **Feed**):
+  - Mouse: `mousedown` (ON), `mouseup` (OFF), `mouseleave` (safety OFF if cursor slides off).
+  - Tablet/phone touch: `touchstart` (ON), `touchend` (OFF), `touchcancel` (safety OFF if OS interrupts the touch).
+  - Add `select-none` in `.classes(...)` so holding your finger down doesn't highlight the button label.
+
+### Data Binding (auto-sync inside one card)
+- `label.bind_text_from(slider, "value", backward=lambda v: f"{v:.0f}%")` keeps a label automatically synced to a widget — no manual update code needed (`backward=` formats the raw value before displaying).
+- `slider.bind_enabled_from(toggle, "value")` locks/unlocks one widget based on another (handy for UI demos — leave it *off* when you want to adjust motor speed while Auto is still off!).
+
+### Setter Closures ("Remote Controls")
+- A function that builds a card can define inner functions like `set_speed(new_value)` and `return set_speed, set_auto`.
+- Those returned functions aren't values — they're **remote controls** that still "remember" the slider and switch inside that specific card, so `main.py` can move them later when a physical button changes on the Pico.
+- **Anti-ping-pong rule:** calling `slider.set_value(...)` from Python still fires `on_change`! In `main.py`, compare against the current `feeder_state` before sending over USB serial so a hardware update doesn't echo straight back to the Pico.
+
+### Quick `step` note
+- On `ui.slider(min=0, max=100, step=1, ...)`, `step=1` gives fine control from the GUI (the Pico accepts any `0–100` integer); `step=5` matches the physical `+5`/`-5` breadboard buttons and sends fewer updates while dragging.

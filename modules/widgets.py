@@ -89,45 +89,43 @@ def picture_card(title, image_path):
             ui.switch("Enable").disable()
             ui.button("Capture").disable()
 
+STATUS_COLORS = {
+    "ok": "#164B29",     # Green: normal
+    "low": "#B58900",    # Amber: warning (auto-clears on refill)
+    "empty": "#8A1830",  # Red: caution/shutdown (latched until reset)
+}
+
 
 def status_button(name, on_reset=None):
-    """Latching warning button: stays red even after the fault clears until reset."""
-    # Each call to status_button() creates its OWN private copy of these two
-    # variables inside the closure, so multiple buttons don't affect each other.
-    signal_active = False
-    latched = False
+    """3-state status button: green (ok), amber (low), red (empty)."""
+    # Each call creates its OWN private `current_state` inside the closure, so
+    # multiple indicator buttons don't step on each other.
+    current_state = "ok"
 
     def reset_status():
-        # `nonlocal` is needed because `latched` is an immutable bool living in
-        # the outer status_button() function (not at module/global scope).
-        # Compare with main.py's dict "box" trick, which avoids `nonlocal`.
-        nonlocal latched
-
-        # Only allow clearing the alarm once the underlying signal is gone.
-        if not signal_active and latched:
-            latched = False
-            button.set_background_color("#164B29")
-
-            if on_reset is not None:
-                on_reset()
+        # Ask the Pico to clear the latch; the button flips back to green once
+        # the Pico confirms the new state (single source of truth).
+        if on_reset is not None and current_state != "ok":
+            on_reset()
 
     button = ui.button(
         name,
-        color="#164B29",
+        color=STATUS_COLORS["ok"],
         on_click=reset_status,
     ).classes("w-40 h-20")
 
     if on_reset is None:
         button.disable()
 
-    # Returned to the caller so sensor/alarm code can call set_status(True/False).
-    def set_status(active):
-        nonlocal signal_active, latched
-
-        signal_active = active
-
-        if signal_active:
-            latched = True
-            button.set_background_color("#8A1830")
+    # Returned to the caller so main.py can update this button's color/state.
+    def set_status(state):
+        # `nonlocal` is needed because `current_state` is an immutable string
+        # living in the outer status_button() scope (not global).
+        nonlocal current_state
+        # Accept bools too for backward compatibility (True -> "empty", False -> "ok").
+        if isinstance(state, bool):
+            state = "empty" if state else "ok"
+        current_state = state if state in STATUS_COLORS else "ok"
+        button.set_background_color(STATUS_COLORS[current_state])
 
     return set_status

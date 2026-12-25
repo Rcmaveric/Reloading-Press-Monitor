@@ -1,4 +1,0 @@
-Part ID,Component,Category,Manufacturer,Part Number,Package,Value,Unit Cost,Location,Supplier,Notes
-R001,Resistor,Passive,Generic,R220,Through Hole,220 Ohm,0.02,Drawer 1,Sample Supplier,Quarter watt
-C001,Capacitor,Passive,Generic,C100N,Through Hole,100 nF,0.10,Drawer 2,Sample Supplier,Ceramic
-D001,LED,Diode,Generic,LED5R,5mm,Red,0.15,Drawer 3,Sample Supplier,Indicator

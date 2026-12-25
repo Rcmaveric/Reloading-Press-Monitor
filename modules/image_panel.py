@@ -1,4 +1,4 @@
-"""Top panel row combining optional channel sliders and two camera cards."""
+"""Top panel row combining optional feeder slider cards and two camera cards."""
 
 from nicegui import ui
 from modules.slider_card import build_slider_card
@@ -10,15 +10,28 @@ from modules.settings_store import (
 from modules.camera_display_card import camera_display_card
 
 
-def build_image_panel(settings=None):
+def build_image_panel(
+    settings=None,
+    on_case_speed=None,
+    on_case_auto=None,
+    on_case_feed=None,
+    on_bullet_speed=None,
+    on_bullet_auto=None,
+    on_bullet_feed=None,
+):
+    # Holds the returned (set_speed, set_auto) "remote control" tuples for each
+    # feeder card so main.py can sync them when physical Pico buttons change.
+    slider_controls = {}
+
     # Existing callers can omit settings and fall back to defaults.
     settings = DEFAULT_SETTINGS if settings is None else settings
     camera_mode = settings["camera_mode"]
     show_sliders = settings["show_sliders"]
 
     # Don't render an empty spacer row when both cameras and sliders are hidden.
+    # Returning the empty dict keeps callers safe (no None-check crash).
     if camera_mode == "disabled" and not show_sliders:
-        return
+        return slider_controls
 
     available_images = list_placeholder_files()
 
@@ -27,7 +40,13 @@ def build_image_panel(settings=None):
     ):
 
         if show_sliders:
-            build_slider_card("Channel 1")
+            # Left card: Case Feeder. Stores (set_speed, set_auto) under "case".
+            slider_controls["case"] = build_slider_card(
+                "Case Feeder",
+                on_speed_change=on_case_speed,
+                on_auto_change=on_case_auto,
+                on_feed_change=on_case_feed,
+            )
 
         if camera_mode != "disabled":
             # Both slots share the same settings naming pattern:
@@ -56,4 +75,12 @@ def build_image_panel(settings=None):
                 )
 
         if show_sliders:
-            build_slider_card("Channel 2", value=25)
+            # Right card: Bullet Feeder. No hardcoded starting value so the
+            # card syncs directly from the Pico's saved speed on connect.
+            slider_controls["bullet"] = build_slider_card(
+                "Bullet Feeder",
+                on_speed_change=on_bullet_speed,
+                on_auto_change=on_bullet_auto,
+                on_feed_change=on_bullet_feed,
+            )
+    return slider_controls

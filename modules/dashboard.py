@@ -6,7 +6,7 @@ from modules.status_panel import build_status_panel
 from modules.settings_store import DEFAULT_SETTINGS, WARNING_OPTIONS, resolve_logo_file
 
 
-def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=None):
+def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=None, on_warning_reset=None):
     # Existing callers can omit settings and keep the original layout.
     # (Accepting None and falling back inside the function avoids using a
     # shared dict directly as a default argument.)
@@ -19,15 +19,21 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
     enabled_warnings = (
         {
             # `label=label` freezes each iteration's text inside the lambda —
-            # without it, every button would notify using the LAST label!
-            label: (lambda label=label: ui.notify(f"{label} acknowledged"))
+            # without it, every button would use the LAST label in the loop!
+            label: (
+                lambda label=label: on_warning_reset(label)
+                if on_warning_reset is not None
+                else ui.notify(f"{label} acknowledged")
+            )
             for key, label in WARNING_OPTIONS.items()
             if settings[key]
         }
         if settings["show_status_indicators"]
         else {}
     )
-
+    # Holds {label: set_status} returned by build_status_panel() so main.py
+    # can update each indicator's color ("ok" / "low" / "empty") from Pico state.
+    warning_setters = {}
     set_counter_display = None
     # Skip creating an empty row if every dashboard component is toggled off.
     # `any(...)` stops as soon as it finds the first True setting.
@@ -37,7 +43,7 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
         or enabled_warnings
         or settings["show_level"]
     ):
-        return set_counter_display
+        return set_counter_display, warning_setters
 
     with ui.row().classes("w-full justify-center items-stretch gap-4"):
         if settings["show_counter"]:
@@ -65,10 +71,10 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
                             ui.label("Logo image unavailable")
 
                 if enabled_warnings:
-                    build_status_panel(enabled_warnings)
+                    warning_setters = build_status_panel(enabled_warnings)
 
         if settings["show_level"]:
             progress_card("Volume Level", 0.5, width="w-72")
 
-    # Returned as a callback (or None if show_counter is False).
-    return set_counter_display
+    # Returns (counter setter or None, {warning_label: set_status} dict).
+    return set_counter_display, warning_setters

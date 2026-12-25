@@ -1,5 +1,6 @@
-"""Background USB serial listener for a Raspberry Pi Pico counter controller."""
+"""Background USB serial listener for Raspberry Pi Pico controllers."""
 
+import json
 import threading
 import time
 import serial
@@ -7,12 +8,17 @@ from serial.tools import list_ports
 
 
 class SerialCounterBridge:
-    """Auto-connects to a Pico over USB and fires callbacks on PRESS / RESET."""
+    """Auto-connects to a Pico over USB for Counter (PRESS/RESET) or Feeder (STATE:) messages."""
 
-    def __init__(self, on_press, on_reset, baudrate=115200):
-        # Callbacks are passed in WITHOUT () so main.py decides what PRESS/RESET do.
+    def __init__(self, on_press=None, on_reset=None, on_state=None, serial_number=None, baudrate=115200):
+        # Callbacks are passed in WITHOUT () so main.py decides what each event does.
+        # Leave unused callbacks as None (e.g., Feeder bridge only passes on_state).
         self.on_press = on_press
         self.on_reset = on_reset
+        self.on_state = on_state
+        # Optional USB serial number: None matches the first Pico found; setting it
+        # locks this bridge to one specific board when two Picos are plugged in.
+        self.serial_number = serial_number
         self.baudrate = baudrate
         self.ser = None
         self.running = False
@@ -28,7 +34,10 @@ class SerialCounterBridge:
             # Matching Raspberry Pi's official USB Vendor ID (0x2E8A) finds the
             # Pico even if Linux renumbers it from /dev/ttyACM0 to /dev/ttyACM1.
             if port.vid == 0x2E8A:
-                return port.device
+                # If no serial_number is specified, accept any Pico; otherwise
+                # match only the board assigned to this bridge instance.
+                if self.serial_number is None or port.serial_number == self.serial_number:
+                    return port.device
         return None
 
     def start(self):
@@ -78,6 +87,12 @@ class SerialCounterBridge:
                 with serial.Serial(port, self.baudrate, timeout=0.2) as ser:
                     with self._lock:
                         self.ser = ser
+                        # Ask the Feeder Pico to push its saved speeds/latches
+                        # immediately on connect (kept inside the lock so send()
+                        # from the UI thread can't collide with this write).
+                        if self.on_state is not None:
+                            ser.write(b"GET_STATE\n")
+                            ser.flush()
                     print(f"Connected to Pico on {port}", flush=True)
 
                     while self.running and ser.is_open:
@@ -85,10 +100,20 @@ class SerialCounterBridge:
                         if not raw:
                             continue
                         line = raw.decode("utf-8", errors="ignore").strip()
-                        if line == "PRESS":
+                        if line == "PRESS" and self.on_press is not None:
                             self.on_press()
-                        elif line == "RESET":
+                        elif line == "RESET" and self.on_reset is not None:
                             self.on_reset()
+                        elif line.startswith("STATE:") and self.on_state is not None:
+                            # line[6:] strips the 6-char "STATE:" prefix so json.loads
+                            # only parses the {...} payload.
+                            try:
+                                data = json.loads(line[6:])
+                                if isinstance(data, dict):
+                                    self.on_state(data)
+                            except ValueError:
+                                # Ignore partial/garbled serial lines safely.
+                                pass
 
             except (serial.SerialException, OSError) as e:
                 print(f"Serial disconnected ({e}), retrying...", flush=True)

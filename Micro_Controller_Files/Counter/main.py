@@ -16,8 +16,9 @@ I2C_SCL_PIN = 5
 LCD_ADDR = 0x27  # Change to 0x3F if i2c.scan() returned 0x3f
 
 # --- Hardware Setup ---
-# RP2350-9 Bug. When a pin in PULL_Down is trigger by an Active-high. Pin doesnt return to zero. 
-# the pin stays at 2.3VDC. Switch to PULL_UP and use an Active high signal to trip.
+# RP2350-E9 Bug: When a pin in PULL_DOWN is triggered by an active-high signal,
+# it can latch at ~2.1-2.3VDC instead of returning to zero.
+# Switch to PULL_UP and use an active-low signal (button to GND) to trip.
 count_btn = Pin(COUNT_PIN, Pin.IN, Pin.PULL_UP)
 reset_btn = Pin(RESET_PIN, Pin.IN, Pin.PULL_UP)
 
@@ -50,11 +51,11 @@ def update_lcd(count):
 update_lcd(local_count)
 
 while True:
-    # 1. Counter button (GP14, active-high with pull-down)
-    # RISING-EDGE CHECK: `last == 0 and current == 1` triggers ONCE per press
+    # 1. Counter button (GP14, active low with pull-Up)
+    # FALLING-EDGE CHECK: `last == 1 and current == 0` triggers ONCE per press
     # instead of rapidly counting over and over while the button is held down.
     current_count_state = count_btn.value()
-    if last_count_state == 0 and current_count_state == 1:
+    if last_count_state == 1 and current_count_state == 0:
         local_count += 1
         update_lcd(local_count)
         # In MicroPython, print() sends straight over USB serial to the Pi's
@@ -64,9 +65,10 @@ while True:
         time.sleep_ms(50)
     last_count_state = current_count_state
 
-    # 2. Physical Reset button (GP15, active-high with pull-down)
+    # 2. Physical Reset button (GP17, active-low with pull-up)
+    # FALLING-EDGE CHECK: `last == 1 and current == 0` triggers ONCE on press.
     current_reset_state = reset_btn.value()
-    if last_reset_state == 0 and current_reset_state == 1:
+    if last_reset_state == 1 and current_reset_state == 0:
         local_count = 0
         update_lcd(local_count)
         print("RESET")
