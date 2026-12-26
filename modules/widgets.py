@@ -38,7 +38,10 @@ def progress_card(title, value, width="w-48", text_size="text-3xl"):
     with ui.card().classes(f"{width} items-center justify-center"):
         ui.label(title)
         value_label = ui.label(f"{value:.0%}").classes(text_size)
-        bar = ui.linear_progress(value=value, show_value=False, size="12px")
+        with ui.row().classes("w-full h-44 items-center justify-center"):
+            bar = ui.linear_progress(
+                value=value, show_value=False, size="48px"
+            ).classes("w-40 -rotate-90 rounded")
 
     # Closure pattern (same as counter_card) so main.py can update the gauge
     # live when the Powder Level Pico pushes a new reading.

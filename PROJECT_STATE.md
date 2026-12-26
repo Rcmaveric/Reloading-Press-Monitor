@@ -1,6 +1,6 @@
 # Project State — Reloading-Press-Monitor
 
-*Last updated: 2026-12-25*
+*Last updated: 2026-12-26*
 
 ## 1. Completed
 - **Dual-channel Feeder Controller firmware (`Micro_Controller_Files/Motor Control/main.py`):**
@@ -29,7 +29,8 @@
   - `HW-478` RGB LED with external current-limiting resistors (`B = GP18`, `R = GP19`, `G = GP20`; tuned Yellow = `set_rgb(0.8, 0.6, 0.0)`, plus `Pin(gp, Pin.OUT, value=0)` in `finally:` after `pwm.deinit()`).
   - `GP27` active buzzer (2 beeps entering Yellow; steady latched alarm after `RED_ALARM_MS` in Red), `GP13` mute toggle, `GP12` `KY-004` reset button, hysteresis (`HYST_PCT = 3`), persistent `powder_settings.json`, Nathan Darnell credit.
   - Non-blocking USB serial (`select.poll()`) pushing `STATE:{"powder_pct":...,"powder_zone":...,"powder_alarm":...,"powder_muted":...}` and accepting `GET_STATE` / `RESET_LATCH`.
-  - Wired into NiceGUI: `POWDER_PICO_SN = "e665983523643436"`, `progress_card()` now returns `set_value` (`"Powder Level"`), `STATUS_COLORS` adds `"fault"` (Blue), and clicking `Low Powder` sends `RESET_LATCH` to the Powder Pico.
+  - Wired into NiceGUI: `POWDER_PICO_SN = "e665983523643436"`, `progress_card()` now returns `set_value` (`"Powder Level"`, vertical rotated tank bar `size="48px"`, `w-40 -rotate-90 rounded`), `STATUS_COLORS` adds `"fault"` (Blue), and clicking `Low Powder` sends `RESET_LATCH` to the Powder Pico.
+  - Added `Micro_Controller_Files/Powder Level/description.md`.
 - **Safety Disclaimer added to `README.md`:** Prominent operator-assistance-only / active supervision / AS-IS warning at the top of `README.md` + Nathan Darnell credit link.
 
 ## 2. Current Blockers
@@ -38,15 +39,14 @@
 - Remember to upload the updated `Micro_Controller_Files/Counter/main.py` (reset falling-edge fix) to the Counter Pico next time it's plugged into MicroPico.
 - Remember to upload the updated `Micro_Controller_Files/Powder Level/main.py` (now with USB serial `STATE:` + `GET_STATE`/`RESET_LATCH`) to the Powder Level Pico (`e665983523643436`) before testing all 3 Picos together.
 
-## 3. Next Steps
-1. **Production timing:** Switch `LOW_MS` / `EMPTY_MS` in `Micro_Controller_Files/Motor Control/main.py` from test values (`5_000` / `10_000`) back to real press timings (`120_000` = 2 min / `300_000` = 5 min) once ready for the press.
-2. **Optimization pass:** Measure Pico RAM (`gc.mem_free()`), flash (`os.statvfs("/")`), and loop time (`ticks_us()`), and trim temporary bench `print()` statements.
-3. **Hardware polish:** Test powered USB hub stability under long runs with both cameras + both Picos; organize wiring onto Pico screw-terminal breakout boards.
-4. **Remaining press features:** Migrate Primer and Powder vibrator controls from `Working_Sensors_RPI/`, wire up the Powder level gauge, and consider splitting `RESET_LATCH` into per-channel resets (`RESET_CASE_LATCH` / `RESET_BULLET_LATCH`).
-5. **Optional doc sync:** Copy generic **Section 9 (NiceGUI Basics Cheat-Sheet)** from `LEARNING_NOTES.md` into `Gipsy_Lab/LEARNING_NOTES.md`.
-6. **Powder Level & Enhanced Counter upgrades:**
-   - **Powder Level (`HC-SR04` → future `VL6180X`/`VL53L0X` ToF laser):** Add OLED display + 5-way / analog joystick menu (center = open/save/exit, up/down = navigate & adjust, left/right = select/back) to locally calibrate `empty_cm`, `full_cm`, caution (`40%`), and warning (`10%`) thresholds stored in `powder_settings.json`, plus GUI Silence button & settings sync (credit **Nathan Darnell** for inspiration).
-   - **Motor Controller joystick idea:** Consider a 5-way digital joystick to replace multiple tactile switches cleanly (keeps ADC pins free for LDRs).
-   - **Enhanced Counter Pico:** `LM393` IR drop counter (`Pin.IRQ_FALLING`), LDR primer watchdog, Extend/Retract limit switches (vibrator pulse on retract + mid-stroke binding timer), manual Buzz Primer/Powder buttons + GUI buttons.
-   - **Permanent CSV header fix:** Add `normalize_key()` in `modules/inventory_form.py` (case/underscore-insensitive matching).
-   - **Production Powder Level timing:** Increase `RED_ALARM_MS` from `3_000` (test) to `10_000–30_000` before live press use.
+## 3. Next Steps (Tomorrow's Agenda)
+1. **Complete file audit:** Review all `README.md` / `description.md` files and notes for clarity and accuracy; review all Python files for recommendations, suggestions, and naming consistency.
+2. **Pico settings inside GUI Settings:** Expose Feeder and Powder Level settings (`powder_settings.json`, `feeder_settings.json`, thresholds, calibration) in the NiceGUI Settings dialog (plus optional GUI Silence button).
+3. **Enhanced Counter Pico:** Build & test `LM393` IR drop counter (`Pin.IRQ_FALLING`), LDR primer watchdog, Extend/Retract limit switches (vibrator pulse on retract + mid-stroke binding timer), manual Buzz Primer/Powder buttons, and 20×4 LCD.
+4. **Enhanced Counter GUI integration:** Wire `Low Primers`, `Binding`, IR drop count, and Buzz Primer / Buzz Powder buttons into the NiceGUI dashboard.
+5. **Production readiness & polish:**
+   - Upload updated `Counter/main.py` (`7ab473762aeb446f`) and `Powder Level/main.py` (`e665983523643436`).
+   - Switch test timings to production values (`LOW_MS = 120_000`, `EMPTY_MS = 300_000`, `RED_ALARM_MS = 10_000–30_000`).
+   - Optimization pass: measure Pico RAM (`gc.mem_free()`), flash (`os.statvfs("/")`), and loop timing (`ticks_us()`), trim temporary `print()` statements.
+   - Add permanent `normalize_key()` CSV header fix in `modules/inventory_form.py`.
+   - Future hardware: `VL6180X`/`VL53L0X` ToF sensor + OLED + joystick menu for Powder Level; 5-way digital joystick idea for Motor Controller; powered USB hub stability test & screw-terminal breakout boards; optional `LEARNING_NOTES.md` Section 9 sync to `Gipsy_Lab`.
