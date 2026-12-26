@@ -32,9 +32,10 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
         else {}
     )
     # Holds {label: set_status} returned by build_status_panel() so main.py
-    # can update each indicator's color ("ok" / "low" / "empty") from Pico state.
+    # can update each indicator's color ("ok" / "low" / "empty" / "fault").
     warning_setters = {}
     set_counter_display = None
+    set_level_display = None
     # Skip creating an empty row if every dashboard component is toggled off.
     # `any(...)` stops as soon as it finds the first True setting.
     if not (
@@ -43,7 +44,7 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
         or enabled_warnings
         or settings["show_level"]
     ):
-        return set_counter_display, warning_setters
+        return set_counter_display, warning_setters, set_level_display
 
     with ui.row().classes("w-full justify-center items-stretch gap-4"):
         if settings["show_counter"]:
@@ -74,7 +75,7 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
                     warning_setters = build_status_panel(enabled_warnings)
 
         if settings["show_level"]:
-            progress_card("Volume Level", 0.5, width="w-72")
+            set_level_display = progress_card("Powder Level", 0.0, width="w-72")
 
-    # Returns (counter setter or None, {warning_label: set_status} dict).
-    return set_counter_display, warning_setters
+    # Returns (counter setter or None, {warning_label: set_status}, level setter or None).
+    return set_counter_display, warning_setters, set_level_display

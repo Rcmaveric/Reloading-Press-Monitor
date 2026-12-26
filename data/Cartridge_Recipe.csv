@@ -1,4 +1,4 @@
-"cartridge","caliber","bullet","bullet_type","charge","powder_type","charge_volume","case","case_Length","coal","primer"
+"Cartridge","Caliber","Bullet","Bullet Type","Charge","Powder Type","Charge Volume","Case","Case Length","COAL","Primer"
 "357M","0.357","Lee Cast","PC RNFP","4g","2400","2cc","RP",".96","1.2","WSP"
 "9mm",".357","Lee Cast","TC PC","2.5G","Tight Group",".4cc","mixed",".25",".96","WSP"
 "270",".278","Lee","Lubed RNFP","18G","RX7","3.5cc","Winchester","2.5","3","WLR"

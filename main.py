@@ -65,10 +65,11 @@ def restart_application():
 #      the SAME box instead of a stale snapshot copy of the number 0.
 counter_state = {"count": 0}
 
-# Assigns each Pico's unique USB serial number so both boards can be plugged in
-# at the same time without swapping ports. Update these if you replace a board.
+# Assigns each Pico's unique USB serial number so multiple boards can be plugged
+# in at the same time without swapping ports. Update these if you replace a board.
 COUNTER_PICO_SN = "7ab473762aeb446f"
 FEEDER_PICO_SN = "e665983523915d36"
+POWDER_PICO_SN = "e665983523643436"
 
 # Shared dict "box" mirroring the Feeder Pico's STATE:{...} JSON payload.
 feeder_state = {
@@ -82,8 +83,20 @@ feeder_state = {
     "bullet_empty": 0,
 }
 
+# Shared dict "box" mirroring the Powder Level Pico's STATE:{...} JSON payload.
+powder_state = {
+    "powder_pct": 0,
+    "powder_zone": "fault",
+    "powder_alarm": 0,
+    "powder_muted": 0,
+}
+
 def handle_feeder_state(data):
     feeder_state.update(data)
+
+
+def handle_powder_state(data):
+    powder_state.update(data)
 
 
 def handle_hardware_press():
@@ -109,12 +122,18 @@ feeder_bridge = SerialCounterBridge(
     on_state=handle_feeder_state,
     serial_number=FEEDER_PICO_SN,
 )
+powder_bridge = SerialCounterBridge(
+    on_state=handle_powder_state,
+    serial_number=POWDER_PICO_SN,
+)
 
 # Again, no parentheses — NiceGUI calls these on server start/stop.
 app.on_startup(serial_bridge.start)
 app.on_shutdown(serial_bridge.stop)
 app.on_startup(feeder_bridge.start)
 app.on_shutdown(feeder_bridge.stop)
+app.on_startup(powder_bridge.start)
+app.on_shutdown(powder_bridge.stop)
 
 
 # HTTP API endpoints (server-level, usable by scripts or external tools)
@@ -182,12 +201,14 @@ def main_page():
     #   2. Optional tabs/forms might be disabled in settings.json.
     # Checking `if ... is not None:` prevents crashes when a widget is hidden.
     set_counter_display = None
+    set_level_display = None
     set_form_field = None
     reload_inventory = None
     reload_catalog = None
     slider_controls = {}
     warning_setters = {}
     last_seen_feeder = {"value": None}  # None forces an initial sync on page load!
+    last_seen_powder = {"value": None}
 
     # Same dict "box" trick as counter_state, scoped to THIS browser tab only.
     # Lets sync_counter() update the stored value without needing `nonlocal`.
@@ -222,6 +243,8 @@ def main_page():
             sync_counter()
         if feeder_state != last_seen_feeder["value"]:
             sync_feeder()
+        if powder_state != last_seen_powder["value"]:
+            sync_powder()
 
     ui.timer(0.1, poll_counter)
 
@@ -247,6 +270,22 @@ def main_page():
         if "Low Bullets" in warning_setters:
             warning_setters["Low Bullets"](status_for(feeder_state["bullet_low"], feeder_state["bullet_empty"]))
 
+    # Syncs this tab's Powder Level gauge and Low Powder indicator from powder_state.
+    def sync_powder():
+        last_seen_powder["value"] = powder_state.copy()
+        if set_level_display is not None:
+            set_level_display(powder_state["powder_pct"] / 100.0)
+        if "Low Powder" in warning_setters:
+            zone = powder_state["powder_zone"]
+            if zone == "fault":
+                warning_setters["Low Powder"]("fault")
+            elif zone == "empty" or powder_state["powder_alarm"]:
+                warning_setters["Low Powder"]("empty")
+            elif zone == "low":
+                warning_setters["Low Powder"]("low")
+            else:
+                warning_setters["Low Powder"]("ok")
+
     # Anti-ping-pong rule: updating a slider/switch from Python still fires
     # on_change, so only send a command back to the Pico when the value differs.
     def send_case_speed(pct):
@@ -266,9 +305,12 @@ def main_page():
             feeder_bridge.send(f"BULLET_AUTO:{int(enabled)}")
 
     def handle_warning_reset(label):
-        # RESET_LATCH clears both feeder latches on the Pico (same as GP12).
+        # RESET_LATCH clears both feeder latches on the Feeder Pico (same as GP12),
+        # or clears the latched alarm on the Powder Level Pico.
         if label in ("Low Cases", "Low Bullets"):
             feeder_bridge.send("RESET_LATCH")
+        elif label == "Low Powder":
+            powder_bridge.send("RESET_LATCH")
         else:
             ui.notify(f"{label} acknowledged")
 
@@ -299,7 +341,7 @@ def main_page():
                 on_bullet_feed=lambda active: feeder_bridge.send(f"BULLET_FEED:{int(active)}"),
             )
 
-            set_counter_display, warning_setters = build_dashboard(
+            set_counter_display, warning_setters, set_level_display = build_dashboard(
                 counter_state,
                 on_reset=reset_counter,
                 on_increment=increment_counter,
@@ -366,6 +408,7 @@ if __name__ == "__main__":
         # interrupted before NiceGUI fired app.on_shutdown. Safe to call twice.
         serial_bridge.stop()
         feeder_bridge.stop()
+        powder_bridge.stop()
 
     # After app.shutdown() exits ui.run(), replace this process with a brand
     # new copy of itself using the same Python interpreter and arguments.

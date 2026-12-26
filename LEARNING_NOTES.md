@@ -146,6 +146,8 @@ label = "PRESSED" if pressed else "RELEASED"
   - Use **hysteresis (deadband)** (two thresholds, e.g. `ON < 8_000`, `OFF > 13_000`) so relays never chatter near the boundary.
   - Remember: in MicroPython, `read_u16()` must be called **inside** `while True:` to get fresh readings!
 - **REPL vs. USB serial app:** a Pico only has **one** USB serial port (`/dev/ttyACM0`). Disconnect MicroPico/REPL before running the Pi's GUI app, and wire a momentary button between **`RUN` (Pin 30)** and **`GND` (Pin 28)** for painless hard resets.
+- **RGB LED & PWM shutdown quirk (RP2040 / RP2350):** `pwm.deinit()` alone can leave an LED glowing after `Ctrl+C`. Reclaim the pins as `Pin(gp, Pin.OUT, value=0)` right after `.deinit()` in `finally:` so they turn stone-cold off.
+- **Check cheap clone modules with your own eyes:** Some `HW-478` / `KY-016` RGB boards ship **without** onboard current-limiting resistors — add `220 Ω–330 Ω` on R/G/B if you don't see SMD resistors. On classic `5V` `HC-SR04` sensors, always put a **voltage divider or logic level shifter** on `ECHO` so `5V` never hits a Pico GPIO, and cap `MAX_VALID_CM` so wall/ceiling echoes register as out-of-range (`fault`) instead of `0%` empty!
 
 ---
 

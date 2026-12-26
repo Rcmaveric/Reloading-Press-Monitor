@@ -33,11 +33,21 @@ def display_card(title, value, width="w-48", text_size="text-3xl"):
 
 
 def progress_card(title, value, width="w-48", text_size="text-3xl"):
-    # `value` is expected between 0.0 and 1.0 (e.g. 0.5 displays as "50%").
+    """Progress gauge card returning a set_value(fraction) closure (0.0 to 1.0)."""
+    value = max(0.0, min(1.0, float(value)))
     with ui.card().classes(f"{width} items-center justify-center"):
         ui.label(title)
-        ui.label(f"{value:.0%}").classes(text_size)
-        ui.linear_progress(value=value, show_value=False, size="12px")
+        value_label = ui.label(f"{value:.0%}").classes(text_size)
+        bar = ui.linear_progress(value=value, show_value=False, size="12px")
+
+    # Closure pattern (same as counter_card) so main.py can update the gauge
+    # live when the Powder Level Pico pushes a new reading.
+    def set_value(new_value):
+        clamped = max(0.0, min(1.0, float(new_value)))
+        value_label.set_text(f"{clamped:.0%}")
+        bar.set_value(clamped)
+
+    return set_value
 
 
 def button_card(title, button_text, width="w-48", action=None):
@@ -91,8 +101,9 @@ def picture_card(title, image_path):
 
 STATUS_COLORS = {
     "ok": "#164B29",     # Green: normal
-    "low": "#B58900",    # Amber: warning (auto-clears on refill)
-    "empty": "#8A1830",  # Red: caution/shutdown (latched until reset)
+    "low": "#B58900",    # Amber: caution (auto-clears on refill)
+    "empty": "#8A1830",  # Red: warning/shutdown (latched until reset)
+    "fault": "#1E4E79",  # Blue: sensor out of range / lid open
 }
 
 
