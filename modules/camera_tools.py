@@ -40,25 +40,32 @@ class Camera:
         # when someone actually tries to connect a live camera.
         import cv2
 
-        # CAP_V4L2 explicitly selects Linux's Video4Linux2 backend on the Pi.
-        self.capture = cv2.VideoCapture(
-            self.device, cv2.CAP_V4L2
-        )
+        # Retry up to 3 times with a warm-up read so cheap UVC webcams that
+        # intermittently fail their first VIDIOC_STREAMON connect on one click.
+        for attempt in range(1, 4):
+            # CAP_V4L2 explicitly selects Linux's Video4Linux2 backend on the Pi.
+            cap = cv2.VideoCapture(self.device, cv2.CAP_V4L2)
+            if cap.isOpened():
+                # Request MJPG so two USB 2.0 webcams share the Pi 4's single USB 2.0 bus cleanly.
+                cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+                cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+                cap.set(cv2.CAP_PROP_FPS, 30)  # Smooth motion; Pi 4 stays well under load with MJPG
+                cap.set(cv2.CAP_PROP_SATURATION, 64)  # Restore full color on webcams that default to 0
 
-        if not self.capture.isOpened():
-            self.capture.release()
-            self.capture = None
-            raise RuntimeError(
-                f"{self.name} failed to connect"
-            )
+                ok, frame = cap.read()
+                if ok and frame is not None:
+                    self.capture = cap
+                    self.frame = frame
+                    print(f"{self.name} connected (attempt {attempt})")
+                    return
 
-        # Request MJPG so two USB 2.0 webcams share the Pi 4's single USB 2.0 bus cleanly.
-        self.capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
-        self.capture.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-        self.capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-        self.capture.set(cv2.CAP_PROP_FPS, 30)  # Smooth motion; Pi 4 stays well under load with MJPG
-        self.capture.set(cv2.CAP_PROP_SATURATION, 64)  # Restore full color on webcams that default to 0
-        print(f"{self.name} connected")
+            cap.release()
+            print(f"{self.name} connect attempt {attempt} failed, retrying...")
+            time.sleep(0.25)
+
+        self.capture = None
+        raise RuntimeError(f"{self.name} failed to connect")
 
     def start(self):
 

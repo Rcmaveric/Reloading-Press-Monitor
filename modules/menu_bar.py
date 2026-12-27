@@ -8,12 +8,19 @@ def build_menu_bar(restart_action, settings_action=None, about_description=None)
     # `dialog.open`. Passing `about.open` without `()` hands over the callback.
     # About window
     with ui.dialog() as about:
-        with ui.card():
-            ui.label("Gipsy Industries").classes("text-2xl")
+        with ui.card().classes("max-w-md gap-2"):
+            ui.label("Reloading Press Monitor").classes("text-2xl font-medium")
             # `or` fallback: uses the default text if about_description is None or "".
-            ui.label(about_description or "NiceGUI Electronics Lab")
-            ui.label("Brought to you by RCMaveric and his side kick Gipsy")
-            ui.label("Modular Press Monitor — NiceGUI & MicroPython")
+            ui.label(about_description or "NiceGUI Press Monitor & Pico Controller Suite")
+            ui.label(
+                "Live dual cameras, modular Counter/Primer/Binding monitor, "
+                "dual-channel Feeder Motor Controller, Powder Level gauge, and CSV logging."
+            ).classes("text-sm text-grey")
+            ui.label(
+                "Safety note: Operator-assistance tool only — never leave a press unattended."
+            ).classes("text-xs text-warning")
+            ui.separator()
+            ui.label("Built by RCMaveric & Gipsy Industries").classes("text-xs text-grey")
             ui.button("Close", on_click=about.close)
 
     with ui.dialog() as shutdown:

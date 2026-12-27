@@ -9,7 +9,7 @@ import json
 import os
 import select
 import sys
-from machine import Pin, PWM, time_pulse_us
+from machine import Pin, PWM, time_pulse_us, reset
 from time import sleep_us, sleep_ms, ticks_ms, ticks_diff
 
 #----------------Start Pin assignments---------------
@@ -29,15 +29,15 @@ SETTINGS_FILE = "powder_settings.json"
 DEFAULT_SETTINGS = {
     "empty_cm": 10.0,
     "full_cm": 3.0,
-    "yellow_pct": 40,   # Caution (auto-clears, 2 beeps on entry)
-    "red_pct": 10,      # Warning (steady alarm after RED_ALARM_MS, latched)
+    "max_valid_cm": 20.0,  # Cap distance so wall/ceiling echoes read as out-of-range
+    "yellow_pct": 40,      # Caution (auto-clears, 2 beeps on entry)
+    "red_pct": 10,         # Warning (steady alarm after RED_ALARM_MS, latched)
 }
 
 HYST_PCT = 3             # Prevents chatter/re-beeping right on a boundary
 PING_INTERVAL_MS = 60    # 1 sonar ping every 60 ms (keeps echoes clean)
 SAMPLES = 5              # Rolling average window
 RED_ALARM_MS = 3_000     # TEST VALUE (bump to 10_000-30_000 for real press!)
-MAX_VALID_CM = 20.0      # Cap distance so wall/ceiling echoes read as out-of-range
 
 # Lid or sensor fault detection
 last_good_ping_ms = ticks_ms()
@@ -134,7 +134,7 @@ try:
         if ticks_diff(now, last_ping_ms) >= PING_INTERVAL_MS:
             last_ping_ms = now
             d = read_distance_cm()
-            if d is not None and d > MAX_VALID_CM:
+            if d is not None and d > cfg["max_valid_cm"]:
                 d = None
             if d is not None:
                 last_good_ping_ms = now
@@ -213,6 +213,30 @@ try:
                 red_alarm = False
                 red_entered_ms = None
                 print("Alarm reset (GUI)")
+            elif line == "REBOOT":
+                print("Rebooting Powder Pico...")
+                sleep_ms(150)
+                reset()
+            elif line.startswith("SET_CONFIG:"):
+                # Update calibration & zone thresholds from GUI Settings and save to flash.
+                try:
+                    incoming = json.loads(line[11:])
+                    if isinstance(incoming, dict):
+                        updated = cfg.copy()
+                        for key in DEFAULT_SETTINGS:
+                            val = incoming.get(key)
+                            if type(val) in (int, float):
+                                updated[key] = val
+                        if (
+                            updated["empty_cm"] > updated["full_cm"]
+                            and updated["max_valid_cm"] >= updated["empty_cm"]
+                            and 0 <= updated["red_pct"] < updated["yellow_pct"] <= 100
+                        ):
+                            save_settings(updated)
+                            cfg = updated
+                            print("CONFIG_SAVED:", cfg)
+                except ValueError:
+                    pass
 
         # Push state to the Pi only when something changed
         state_json = get_state_json()

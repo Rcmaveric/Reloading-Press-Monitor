@@ -152,8 +152,10 @@ label = "PRESSED" if pressed else "RELEASED"
   - **Duplicate fake serial (`SN0001`):** Identical cameras overwrite each other inside `/dev/v4l/by-id/`. Use **`/dev/v4l/by-path/`** so each camera stays pinned to its physical USB port.
   - **Pi 4 single USB 2.0 bus (`480 Mbps`):** All 4 USB ports share one USB 2.0 controller for USB 2.0 cams. Request **`MJPG`** (not default raw `YUYV`) so two cams share bandwidth cleanly.
   - **Random `saturation = 0` (grayscale):** Force `cv2.CAP_PROP_SATURATION = 64` on connect so a camera can't come up in black & white.
-  - **Intermittent `VIDIOC_STREAMON: Protocol error`:** One `onn` unit randomly refuses the first stream-on or drops a startup frame regardless of USB port — tolerated via a 10-frame retry loop in `camera_tools.py`. When buying final borescopes/microscopes, look for **`UVC` + `MJPEG`** from reputable brands (e.g., Teslong / Logitech).
+  - **Intermittent `VIDIOC_STREAMON: Protocol error`:** Confirmed on **both** `onn` units across multiple USB ports (meanwhile a 6-year-old $20 USB microscope connected first try every time!). Mitigated with a 3-attempt retry + warm-up read in `Camera.connect()` and 10-frame retry in `read_camera()`. When buying final borescopes/microscopes, look for **`UVC` + `MJPEG`** from reputable brands (e.g., Teslong / Logitech).
   - **Motion blur:** Frame rate ≠ shutter speed — indoor auto-exposure slows the shutter down. Adding bright LED light at the work area freezes motion crisp!
+- **Arduino C++ vs. MicroPython modularity:** C++ compiles multiple header/source files into **one binary** flashed to the chip, whereas MicroPython copies each raw `.py` file individually onto the Pico's filesystem. Keeping each Pico's firmware self-contained (with `USE_*` toggles driven by a JSON settings file, only splitting out big shared drivers like `lcd_2004.py`) avoids upload clutter and lets one tested file serve Basic, Turret, and Progressive presses!
+- **Remote Pico reboot (`machine.reset()`):** After saving new pin-affecting settings over USB serial (`SET_CONFIG:`), wait ~`150 ms` (`sleep_ms(150)`) so your `print()` flushes, then call `machine.reset()`. `PicoSerialBridge`'s reconnect loop automatically picks the board back up ~1–2 seconds later!
 
 ---
 

@@ -4,6 +4,7 @@ from nicegui import ui
 from modules.camera_tools import discover_cameras
 from modules.settings_store import (
     CAMERA_MODES,
+    COUNTER_FEATURE_OPTIONS,
     DASHBOARD_OPTIONS,
     DEFAULT_SETTINGS,
     TAB_OPTIONS,
@@ -15,7 +16,12 @@ from modules.settings_store import (
 )
 
 
-def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
+def build_settings_dialog(
+    filename,
+    on_apply=None,
+    apply_label="Save & Reload",
+    on_hardware_save=None,
+):
     """Return a function that opens the dialog with the latest saved settings."""
     # Maps each settings.json key -> its NiceGUI input/select/checkbox widget.
     fields = {}
@@ -93,12 +99,26 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
         dialog.open()
 
     def save(apply=False):
-        values = {key: widget.value for key, widget in fields.items()}
+        values = {}
+        for key, widget in fields.items():
+            default = DEFAULT_SETTINGS[key]
+            raw = widget.value
+            # Quasar ui.number() can return None when cleared or float for ints;
+            # coerce safely so validate_settings()'s strict type check is happy.
+            if type(default) is float:
+                values[key] = default if raw is None else float(raw)
+            elif type(default) is int:
+                values[key] = default if raw is None else int(round(raw))
+            else:
+                values[key] = raw
         try:
-            save_settings(filename, values)
+            saved = save_settings(filename, values)
         except (OSError, ValueError) as error:
             ui.notify(f"Settings not saved: {error}", type="negative")
             return
+
+        if on_hardware_save is not None:
+            on_hardware_save(saved)
 
         dialog.close()
         ui.notify("Settings saved")
@@ -106,7 +126,7 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
             on_apply()
 
     with ui.dialog() as dialog:
-        with ui.card().classes("w-[600px] max-w-full gap-3"):
+        with ui.card().classes("w-[600px] max-w-full max-h-[85vh] overflow-y-auto gap-3"):
             ui.label("Settings").classes("text-xl font-medium")
             fields["application_name"] = ui.input(
                 "Application name", value=DEFAULT_SETTINGS["application_name"]
@@ -176,6 +196,47 @@ def build_settings_dialog(filename, on_apply=None, apply_label="Save & Reload"):
             with ui.row().classes("w-full gap-4"):
                 for key, label in TAB_OPTIONS.items():
                     fields[key] = ui.checkbox(label, value=DEFAULT_SETTINGS[key])
+
+            ui.separator()
+            ui.label("Counter Pico modules").classes("font-medium")
+            ui.label(
+                "Saves to counter_settings.json on the Pico and auto-reboots it to apply."
+            ).classes("text-xs text-grey")
+            with ui.grid(columns=2).classes("w-full gap-1"):
+                for key, label in COUNTER_FEATURE_OPTIONS.items():
+                    fields[key] = ui.checkbox(label, value=DEFAULT_SETTINGS[key])
+
+            ui.separator()
+            ui.label("Powder Level Pico").classes("font-medium")
+            ui.label(
+                "Saves to powder_settings.json on the Pico and applies immediately."
+            ).classes("text-xs text-grey")
+            with ui.grid(columns=2).classes("w-full gap-3"):
+                fields["powder_empty_cm"] = ui.number(
+                    "Empty distance (cm)",
+                    value=DEFAULT_SETTINGS["powder_empty_cm"],
+                    min=1.0, max=200.0, step=0.5, format="%.1f",
+                ).classes("w-full").props("dense outlined")
+                fields["powder_full_cm"] = ui.number(
+                    "Full distance (cm)",
+                    value=DEFAULT_SETTINGS["powder_full_cm"],
+                    min=0.5, max=200.0, step=0.5, format="%.1f",
+                ).classes("w-full").props("dense outlined")
+                fields["powder_max_valid_cm"] = ui.number(
+                    "Max valid distance (cm)",
+                    value=DEFAULT_SETTINGS["powder_max_valid_cm"],
+                    min=1.0, max=400.0, step=1.0, format="%.1f",
+                ).classes("w-full").props("dense outlined")
+                fields["powder_yellow_pct"] = ui.number(
+                    "Yellow caution (%)",
+                    value=DEFAULT_SETTINGS["powder_yellow_pct"],
+                    min=1, max=100, step=1,
+                ).classes("w-full").props("dense outlined")
+                fields["powder_red_pct"] = ui.number(
+                    "Red warning (%)",
+                    value=DEFAULT_SETTINGS["powder_red_pct"],
+                    min=0, max=99, step=1,
+                ).classes("w-full").props("dense outlined")
 
             ui.separator()
             with ui.row().classes("w-full items-center justify-end gap-2"):

@@ -9,22 +9,32 @@ def counter_card(
     width="w-48",
     text_size="text-5xl",
     on_reset=None,
+    on_buzz_primer=None,
+    on_buzz_powder=None,
 ):
-    with ui.card().classes(f"{width} items-center justify-center"):
+    def add_hold_button(label, callback):
+        btn = ui.button(label).classes("w-full select-none")
+        btn.on("mousedown", lambda: callback(True))
+        btn.on("mouseup", lambda: callback(False))
+        btn.on("mouseleave", lambda: callback(False))
+        btn.on("touchstart", lambda: callback(True))
+        btn.on("touchend", lambda: callback(False))
+        btn.on("touchcancel", lambda: callback(False))
+
+    with ui.card().classes(f"{width} items-center justify-center gap-2"):
         ui.label(title)
         value_label = ui.label(value).classes(text_size)
         ui.separator()
-        # on_reset is passed without () so it only runs when Reset is clicked.
         ui.button("Reset", on_click=on_reset).classes("w-full")
-
-    # CLOSURE PATTERN: This inner function "remembers" `value_label` even after
-    # counter_card() finishes returning. The caller gets back `set_value` and
-    # can update the screen number without knowing how the card is built.
+        if on_buzz_primer is not None:
+            add_hold_button("Buzz Primer", on_buzz_primer)
+        if on_buzz_powder is not None:
+            add_hold_button("Buzz Powder", on_buzz_powder)
+    
     def set_value(new_value):
         value_label.set_text(f"{int(new_value):04d}")
 
     return set_value
-
 
 def display_card(title, value, width="w-48", text_size="text-3xl"):
     with ui.card().classes(f"{width} items-center justify-center"):

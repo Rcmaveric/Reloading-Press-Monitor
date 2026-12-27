@@ -6,7 +6,7 @@ from modules.status_panel import build_status_panel
 from modules.settings_store import DEFAULT_SETTINGS, WARNING_OPTIONS, resolve_logo_file
 
 
-def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=None, on_warning_reset=None):
+def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=None, on_warning_reset=None, on_buzz_primer=None, on_buzz_powder=None ):
     # Existing callers can omit settings and keep the original layout.
     # (Accepting None and falling back inside the function avoids using a
     # shared dict directly as a default argument.)
@@ -56,6 +56,8 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
                 f'{counter_state["count"]:04d}',
                 width="w-72",
                 on_reset=on_reset,
+                on_buzz_primer=on_buzz_primer,
+                on_buzz_powder=on_buzz_powder,
             )
 
             # Temporary button to simulate a count event (uses the passed-in on_increment).

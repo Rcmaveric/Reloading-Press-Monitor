@@ -20,5 +20,14 @@
     "show_warning_low_powder": true,
     "show_warning_low_primers": true,
     "show_warning_low_bullets": true,
-    "show_warning_binding": true
+    "show_warning_binding": true,
+    "counter_use_ir_drop_sensor": true,
+    "counter_use_limit_switches": false,
+    "counter_use_primer_ldr": true,
+    "counter_use_vibrators": false,
+    "powder_empty_cm": 10.0,
+    "powder_full_cm": 3.0,
+    "powder_max_valid_cm": 20.0,
+    "powder_yellow_pct": 40,
+    "powder_red_pct": 10
 }

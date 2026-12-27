@@ -3,6 +3,7 @@
 # to tweak something, you only have to open that one module.
 
 from pathlib import Path
+import json
 import os
 import sys
 from nicegui import ui, app
@@ -45,6 +46,12 @@ SETTINGS_FILE = DATA_DIR / "settings.json"
 RELOADING_LOG_CSV = DATA_DIR / "Reloading_Log.csv"
 RECIPES_CSV = DATA_DIR / "Cartridge_Recipe.csv"
 
+# Unique USB serial numbers so all three Picos can be plugged in at once
+# without swapping ports. Update these if you replace a board.
+COUNTER_PICO_SN = "7ab473762aeb446f"
+FEEDER_PICO_SN = "e665983523915d36"
+POWDER_PICO_SN = "e665983523643436"
+
 # Plain bools (like False) and plain ints (like 0) are IMMUTABLE in Python,
 # meaning you cannot edit them in place. To reassign this variable from inside
 # a function, you MUST declare `global restart_requested` (see below).
@@ -63,13 +70,13 @@ def restart_application():
 #      (they're changing what's INSIDE the box, not reassigning the box).
 #   2. Passing counter_state into build_dashboard() hands over a reference to
 #      the SAME box instead of a stale snapshot copy of the number 0.
-counter_state = {"count": 0}
-
-# Assigns each Pico's unique USB serial number so multiple boards can be plugged
-# in at the same time without swapping ports. Update these if you replace a board.
-COUNTER_PICO_SN = "7ab473762aeb446f"
-FEEDER_PICO_SN = "e665983523915d36"
-POWDER_PICO_SN = "e665983523643436"
+counter_state = {
+    "count": 0,
+    "primer_low": 0,
+    "primer_empty": 0,
+    "binding": 0,
+    "muted": 0,
+}
 
 # Shared dict "box" mirroring the Feeder Pico's STATE:{...} JSON payload.
 feeder_state = {
@@ -90,6 +97,11 @@ powder_state = {
     "powder_alarm": 0,
     "powder_muted": 0,
 }
+
+
+def handle_counter_state(data):
+    counter_state.update(data)
+
 
 def handle_feeder_state(data):
     feeder_state.update(data)
@@ -113,9 +125,10 @@ def handle_hardware_reset():
 # pass `None` instead of the function. (A `lambda` works the same way when you
 # need to pass arguments — e.g. `lambda: do_thing(x)` wraps the call in a tiny
 # unnamed function so Python waits until the button is clicked to run it.)
-serial_bridge = PicoSerialBridge(
+counter_bridge = PicoSerialBridge(
     on_press=handle_hardware_press,
     on_reset=handle_hardware_reset,
+    on_state=handle_counter_state,
     serial_number=COUNTER_PICO_SN,
 )
 feeder_bridge = PicoSerialBridge(
@@ -128,8 +141,8 @@ powder_bridge = PicoSerialBridge(
 )
 
 # Again, no parentheses — NiceGUI calls these on server start/stop.
-app.on_startup(serial_bridge.start)
-app.on_shutdown(serial_bridge.stop)
+app.on_startup(counter_bridge.start)
+app.on_shutdown(counter_bridge.stop)
 app.on_startup(feeder_bridge.start)
 app.on_shutdown(feeder_bridge.stop)
 app.on_startup(powder_bridge.start)
@@ -147,8 +160,8 @@ def api_increment_counter():
 def api_reset_counter():
     counter_state["count"] = 0
     # Keep the Pico in sync too (safe to call even if no Pico is plugged in;
-    # SerialCounterBridge.send() uses a thread lock and skips if closed).
-    serial_bridge.send("RESET")
+    # PicoSerialBridge.send() uses a thread lock and skips if closed).
+    counter_bridge.send("RESET")
     return {"count": counter_state["count"]}
 
 
@@ -161,8 +174,8 @@ def api_get_counter():
 # PAGE-LEVEL SETUP
 # Everything inside @ui.page("/") runs FRESH every time a browser tab opens or
 # refreshes. Each tablet/phone gets its own widgets, its own timer, and its own
-# copies of `last_seen_count` / `last_seen_feeder`, all reading from the shared
-# `counter_state` and `feeder_state` dicts above.
+# copies of `last_seen_count` / `last_seen_feeder` / `last_seen_powder`, all
+# reading from the shared state dicts above.
 # =============================================================================
 
 @ui.page("/")
@@ -185,15 +198,51 @@ def main_page():
 
     ui.page_title(settings["application_name"])
 
+    def push_hardware_settings(saved):
+        """Send updated Counter/Powder configs ONLY for values that actually changed."""
+        counter_cfg = {
+            "use_ir_drop_sensor": saved["counter_use_ir_drop_sensor"],
+            "use_limit_switches": saved["counter_use_limit_switches"],
+            "use_primer_ldr": saved["counter_use_primer_ldr"],
+            "use_vibrators": saved["counter_use_vibrators"],
+        }
+        prev_counter_cfg = {
+            "use_ir_drop_sensor": settings["counter_use_ir_drop_sensor"],
+            "use_limit_switches": settings["counter_use_limit_switches"],
+            "use_primer_ldr": settings["counter_use_primer_ldr"],
+            "use_vibrators": settings["counter_use_vibrators"],
+        }
+        powder_cfg = {
+            "empty_cm": saved["powder_empty_cm"],
+            "full_cm": saved["powder_full_cm"],
+            "max_valid_cm": saved["powder_max_valid_cm"],
+            "yellow_pct": saved["powder_yellow_pct"],
+            "red_pct": saved["powder_red_pct"],
+        }
+        prev_powder_cfg = {
+            "empty_cm": settings["powder_empty_cm"],
+            "full_cm": settings["powder_full_cm"],
+            "max_valid_cm": settings["powder_max_valid_cm"],
+            "yellow_pct": settings["powder_yellow_pct"],
+            "red_pct": settings["powder_red_pct"],
+        }
+        if counter_cfg != prev_counter_cfg:
+            counter_bridge.send("SET_CONFIG:" + json.dumps(counter_cfg))
+        if powder_cfg != prev_powder_cfg:
+            powder_bridge.send("SET_CONFIG:" + json.dumps(powder_cfg))
+        settings.update(saved)
+
     # ui.navigate.reload is passed WITHOUT () so it only reloads the page when
     # the user clicks Apply in the settings dialog.
     open_settings = build_settings_dialog(
-        SETTINGS_FILE, on_apply=ui.navigate.reload
+        SETTINGS_FILE,
+        on_apply=ui.navigate.reload,
+        on_hardware_save=push_hardware_settings,
     )
     build_menu_bar(
         restart_application,
         settings_action=open_settings,
-        about_description="Press Monitor Settings",
+        about_description="Modular reloading press dashboard built with NiceGUI & MicroPython.",
     )
 
     # Pre-declare these as None because:
@@ -212,19 +261,25 @@ def main_page():
 
     # Same dict "box" trick as counter_state, scoped to THIS browser tab only.
     # Lets sync_counter() update the stored value without needing `nonlocal`.
-    last_seen_count = {"value": counter_state["count"]}
+    last_seen_count = {"value": None}
 
     def sync_counter():
-        last_seen_count["value"] = counter_state["count"]
+        last_seen_count["value"] = counter_state.copy()
         if set_counter_display is not None:
             set_counter_display(counter_state["count"])
         if set_form_field is not None:
             set_form_field("Quantity", counter_state["count"])
+        if "Low Primers" in warning_setters:
+            warning_setters["Low Primers"](
+                status_for(counter_state["primer_low"], counter_state["primer_empty"])
+            )
+        if "Binding" in warning_setters:
+            warning_setters["Binding"]("empty" if counter_state["binding"] else "ok")
 
     def reset_counter():
         counter_state["count"] = 0
         sync_counter()
-        serial_bridge.send("RESET")  # Also zeroes the Pico when connected
+        counter_bridge.send("RESET")  # Also zeroes the Pico when connected
 
     # Maps the Pico's two 0/1 flags to the 3-state string status_button() expects.
     def status_for(low, empty):
@@ -234,12 +289,12 @@ def main_page():
             return "low"
         return "ok"
 
-    # WHY A TIMER? Hardware events (serial_bridge / feeder_bridge) and API calls
-    # (/api/...) run outside the browser UI loop. They can update shared dicts,
-    # but they can't directly redraw a user's screen. Every 0.1s this tab checks
-    # whether either dict changed and only updates the UI when something differs.
+    # WHY A TIMER? Hardware events (counter_bridge / feeder_bridge / powder_bridge)
+    # and API calls (/api/...) run outside the browser UI loop. They can update
+    # shared dicts, but they can't directly redraw a user's screen. Every 0.1s this
+    # tab checks whether any dict changed and only updates the UI when it differs.
     def poll_counter():
-        if counter_state["count"] != last_seen_count["value"]:
+        if counter_state != last_seen_count["value"]:
             sync_counter()
         if feeder_state != last_seen_feeder["value"]:
             sync_feeder()
@@ -305,12 +360,13 @@ def main_page():
             feeder_bridge.send(f"BULLET_AUTO:{int(enabled)}")
 
     def handle_warning_reset(label):
-        # RESET_LATCH clears both feeder latches on the Feeder Pico (same as GP12),
-        # or clears the latched alarm on the Powder Level Pico.
+        # Route each warning button's reset command to the Pico that owns that latch.
         if label in ("Low Cases", "Low Bullets"):
             feeder_bridge.send("RESET_LATCH")
         elif label == "Low Powder":
             powder_bridge.send("RESET_LATCH")
+        elif label in ("Low Primers", "Binding"):
+            counter_bridge.send("RESET_LATCH")
         else:
             ui.notify(f"{label} acknowledged")
 
@@ -347,6 +403,16 @@ def main_page():
                 on_increment=increment_counter,
                 settings=settings,
                 on_warning_reset=handle_warning_reset,
+                on_buzz_primer=(
+                    (lambda active: counter_bridge.send(f"BUZZ_PRIMER:{int(active)}"))
+                    if settings["counter_use_vibrators"]
+                    else None
+                ),
+                on_buzz_powder=(
+                    (lambda active: counter_bridge.send(f"BUZZ_POWDER:{int(active)}"))
+                    if settings["counter_use_vibrators"]
+                    else None
+                ),
             )
 
             if settings["show_input_form"]:
@@ -406,7 +472,7 @@ if __name__ == "__main__":
     finally:
         # Always close the USB serial connection on exit, even if shutdown was
         # interrupted before NiceGUI fired app.on_shutdown. Safe to call twice.
-        serial_bridge.stop()
+        counter_bridge.stop()
         feeder_bridge.stop()
         powder_bridge.stop()
 

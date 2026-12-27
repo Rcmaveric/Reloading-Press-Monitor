@@ -35,6 +35,19 @@ DEFAULT_SETTINGS = {
     "show_warning_low_primers": True,
     "show_warning_low_bullets": True,
     "show_warning_binding": True,
+
+    # Counter Pico feature toggles (default Basic mode; require auto-reboot to apply)
+    "counter_use_ir_drop_sensor": False,
+    "counter_use_limit_switches": False,
+    "counter_use_primer_ldr": False,
+    "counter_use_vibrators": False,
+
+    # Powder Level Pico calibration & zone thresholds (apply live on save)
+    "powder_empty_cm": 10.0,
+    "powder_full_cm": 3.0,
+    "powder_max_valid_cm": 20.0,
+    "powder_yellow_pct": 40,
+    "powder_red_pct": 10,
 }
 
 # Choice dictionaries map {saved_value: label_shown_in_settings_ui}.
@@ -66,6 +79,13 @@ WARNING_OPTIONS = {
     "show_warning_low_primers": "Low Primers",
     "show_warning_low_bullets": "Low Bullets",
     "show_warning_binding": "Binding",
+}
+
+COUNTER_FEATURE_OPTIONS = {
+    "counter_use_ir_drop_sensor": "IR drop sensor (KY-032 on GP16)",
+    "counter_use_limit_switches": "Limit switches & binding (GP6/GP7)",
+    "counter_use_primer_ldr": "Primer LDR watchdog (GP26)",
+    "counter_use_vibrators": "Vibrators & buzz buttons (GP2/GP3)",
 }
 
 
@@ -157,6 +177,12 @@ def validate_settings(values):
         raise ValueError("Invalid logo filename")
     if settings["camera_mode"] not in CAMERA_MODES:
         raise ValueError("Invalid camera display mode")
+    if settings["powder_empty_cm"] <= settings["powder_full_cm"]:
+        raise ValueError("Powder Empty distance must be greater than Full distance")
+    if settings["powder_max_valid_cm"] < settings["powder_empty_cm"]:
+        raise ValueError("Powder Max Valid distance must be >= Empty distance")
+    if not (0 <= settings["powder_red_pct"] < settings["powder_yellow_pct"] <= 100):
+        raise ValueError("Powder thresholds must satisfy 0 <= Red < Yellow <= 100")
 
     return settings
 
