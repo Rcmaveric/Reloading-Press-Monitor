@@ -54,8 +54,8 @@ DASHBOARD_OPTIONS = {
 }
 
 TAB_OPTIONS = {
-    "show_spares_tab": "Spare Parts",
-    "show_inventory_tab": "Inventory",
+    "show_spares_tab": "Recipes",
+    "show_inventory_tab": "Reloading Log",
 }
 
 # Individual warning toggles shown inside Settings and used by dashboard.py.

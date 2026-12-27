@@ -9,7 +9,7 @@ from nicegui import app, ui
 from modules.camera_tools import Camera, discover_cameras
 
 # Path.home() resolves to the current user's home folder (e.g. /home/rye).
-SNAPSHOT_DIR = Path.home() / "Pictures" / "Gipsy_Lab"
+SNAPSHOT_DIR = Path.home() / "Pictures" / "Reloading_Press_Monitor"
 
 # SERVER-LEVEL set shared across ALL browser tabs/cards so two tabs cannot try
 # to open the same physical USB camera at the same time.
@@ -200,8 +200,8 @@ def camera_preview_card(title="Camera", slot_id=None, device=""):
 
         capture_button.disable()
 
-    # Runs at ~10 fps while live; returns immediately when stopped (camera is None).
-    ui.timer(0.1, update_preview)
+    # Runs at ~20 fps while live; returns immediately when stopped (camera is None).
+    ui.timer(0.05, update_preview)
 
     # Register BOTH hooks so the USB camera is always released — whether the
     # whole server shuts down OR the user simply closes this browser tab.

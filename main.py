@@ -23,8 +23,8 @@ from modules.csv_editor import build_csv_editor
 from modules.settings_panel import build_settings_dialog
 # Loads/saves settings.json so preferences persist across restarts
 from modules.settings_store import DEFAULT_SETTINGS, load_settings
-# Talks to the Raspberry Pi Pico microcontroller over USB serial
-from modules.serial_bridge import SerialCounterBridge
+# Talks to the Raspberry Pi Pico microcontrollers over USB serial
+from modules.serial_bridge import PicoSerialBridge
 
 
 # =============================================================================
@@ -113,16 +113,16 @@ def handle_hardware_reset():
 # pass `None` instead of the function. (A `lambda` works the same way when you
 # need to pass arguments — e.g. `lambda: do_thing(x)` wraps the call in a tiny
 # unnamed function so Python waits until the button is clicked to run it.)
-serial_bridge = SerialCounterBridge(
+serial_bridge = PicoSerialBridge(
     on_press=handle_hardware_press,
     on_reset=handle_hardware_reset,
     serial_number=COUNTER_PICO_SN,
 )
-feeder_bridge = SerialCounterBridge(
+feeder_bridge = PicoSerialBridge(
     on_state=handle_feeder_state,
     serial_number=FEEDER_PICO_SN,
 )
-powder_bridge = SerialCounterBridge(
+powder_bridge = PicoSerialBridge(
     on_state=handle_powder_state,
     serial_number=POWDER_PICO_SN,
 )
@@ -387,7 +387,7 @@ if __name__ == "__main__":
     # of printing a messy KeyboardInterrupt traceback.
     try:
         ui.run(
-            title="Gipsy Lab",
+            title="Reloading Press Monitor",
             # 0.0.0.0 listens on all network interfaces (phone/tablet/Wi-Fi access).
             # 127.0.0.1 restricts access to the Raspberry Pi itself.
             host="0.0.0.0",

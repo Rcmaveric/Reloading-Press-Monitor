@@ -1,12 +1,27 @@
-# What is it:
-This motor controller is designed for a dual-channel DC motor controller (Case Feeder and Bullet Feeder). It sends PWM signals to adjust motor speeds and supports both manual Feed and automatic mode. It includes a two-stage watchdog with visual LEDs, an optional active buzzer (with hardware mute switch), persistent speed storage (`feeder_settings.json`), and non-blocking USB serial sync with the NiceGUI dashboard.
+# Dual-Channel Feeder Motor Controller
 
-## Controls:
-Each feeder has its own momentary buttons for speed increase/decrease (`+5%`/`-5%`), manual Feed (works anytime, even during a shutdown latch), and Auto mode toggle. A shared latch reset button clears shutdown latches, and an optional toggle switch enables or mutes the buzzer.
+## What is it?
+A dual-channel DC motor controller for the **Case Feeder** and **Bullet Feeder** running on a Raspberry Pi Pico. It drives PWM speed outputs, supports both manual **Feed** and **Auto** mode, stores speeds persistently in `feeder_settings.json` on flash, and syncs live over non-blocking USB serial with the NiceGUI dashboard.
 
-## How does it do it:
-It uses a photo resistor (LDR) voltage divider to detect light levels. When mounted in a housing opposite an LED (optionally on a dimmer), it forms a cheap, repeatable, reliable break beam.
+## Controls
+Each feeder has its own active-low momentary buttons:
+- **Speed `+5%` / `-5%`:** Adjusts PWM duty cycle (auto-saved to flash 2 seconds after the last press).
+- **Manual Feed:** Runs the motor while held — works anytime, even during a shutdown latch, to jog or clear jams.
+- **Auto toggle:** Enables or disables automatic LDR-controlled feeding.
+- **Shared Reset Latch (`GP12`):** Clears shutdown latches on both feeders.
+- **Optional Buzzer Mute toggle (`GP13`):** Enables or silences the active buzzer (`GP21`).
 
-If the break beam isn't broken, the motor runs to feed. Once broken, the motor stops. The watchdog monitors how long a feeder stays waiting to feed without the beam changing:
-- **Yellow (Low warning):** Gives the operator a heads-up to refill the hopper with a slow buzzer chirp while Auto keeps running. **Auto-clears** once refilled.
-- **Red (Empty caution / shutdown):** Sounds a faster buzzer pulse, stops Auto mode on that feeder, and **stays latched** until the operator refills/clears the fault and presses Reset Latch. Manual Feed still works to jog or clear jams.
+## How it works
+Each feeder uses a **photoresistor (LDR) voltage divider** (`3.3V` + `10 kΩ`) paired with an LED (optionally on a dimmer) to form a simple, repeatable break beam.
+
+- **Beam unbroken (needs feed):** Runs the motor in Auto mode.
+- **Beam broken (tube full):** Stops the motor.
+- **Two-stage watchdog (with hysteresis):**
+  - **Yellow (Low caution):** Slow buzzer chirp while Auto keeps running. **Auto-clears** once refilled.
+  - **Red (Empty warning / shutdown):** Replaces Yellow, sounds a faster buzzer pulse, stops Auto mode on that feeder, and **stays latched** until corrected and Reset Latch is pressed. Manual Feed remains available.
+
+## USB Serial Protocol
+- **Pico → Pi (sent on change):**
+  `STATE:{"case_pct":20,"case_auto":0,"case_low":0,"case_empty":0,"bullet_pct":25,"bullet_auto":0,"bullet_low":0,"bullet_empty":0}`
+- **Pi → Pico commands:**
+  `GET_STATE`, `RESET_LATCH`, `CASE_SPEED:<0-100>`, `BULLET_SPEED:<0-100>`, `CASE_AUTO:<0|1>`, `BULLET_AUTO:<0|1>`, `CASE_FEED:<0|1>`, `BULLET_FEED:<0|1>`

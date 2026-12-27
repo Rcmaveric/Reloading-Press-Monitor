@@ -1,23 +1,21 @@
 """USB camera discovery and background frame-reading thread using OpenCV."""
 
 import threading
+import time
 from pathlib import Path
 
 
 def discover_cameras():
     """Return {stable_device_path: friendly_name} for attached USB cameras."""
-    # Using /dev/v4l/by-id gives stable paths tied to the camera's hardware ID,
-    # unlike /dev/video0 which can swap numbers after a reboot or replug.
+    # Using /dev/v4l/by-path gives stable paths tied to each physical USB port,
+    # unlike /dev/video0 which can swap numbers — and unlike /dev/v4l/by-id, it
+    # keeps identical webcams separate even when they share a generic serial (SN0001).
     return {
-        str(device): device.name
-        .removeprefix("usb-")
-        .removesuffix("-video-index0")
-        .replace("_", " ")
-
+        str(device): f"USB Camera ({device.name.split('-usb-', 1)[1].split(':1.0', 1)[0]})"
         for device in sorted(
-            Path("/dev/v4l/by-id").glob("*-video-index0")
+            Path("/dev/v4l/by-path").glob("*-usb-*-video-index0")
         )
-        if device.exists()
+        if device.exists() and "-usb-" in device.name
     }
 
 
@@ -54,6 +52,12 @@ class Camera:
                 f"{self.name} failed to connect"
             )
 
+        # Request MJPG so two USB 2.0 webcams share the Pi 4's single USB 2.0 bus cleanly.
+        self.capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+        self.capture.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+        self.capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        self.capture.set(cv2.CAP_PROP_FPS, 30)  # Smooth motion; Pi 4 stays well under load with MJPG
+        self.capture.set(cv2.CAP_PROP_SATURATION, 64)  # Restore full color on webcams that default to 0
         print(f"{self.name} connected")
 
     def start(self):
@@ -75,16 +79,23 @@ class Camera:
 
     def read_camera(self):
         # Runs continuously on the worker thread so slow USB reads never freeze the UI.
+        # Allow a few consecutive missed frames before disconnecting so a brief
+        # startup hiccup (common on cheap UVC webcams behind a hub) self-heals.
+        misses = 0
         try:
             while self.running.is_set():
 
                 success, frame = self.capture.read()
 
                 if success:
+                    misses = 0
                     self.frame = frame
                 else:
-                    print(f"{self.name} read failed")
-                    break
+                    misses += 1
+                    if misses >= 10:
+                        print(f"{self.name} read failed")
+                        break
+                    time.sleep(0.02)
 
         finally:
             self.running.clear()

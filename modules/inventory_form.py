@@ -49,6 +49,11 @@ def build_inventory_form(
     def make_options(data):
         return {key: key for key in data.keys()}
 
+    # Normalize CSV column names so casing/underscore differences (e.g. "bullet_type"
+    # vs "Bullet Type") still prefill cleanly if headers are edited in Excel later.
+    def normalize_key(name):
+        return name.strip().lower().replace("_", " ")
+
     # 3. Prefill any matching columns as strings when a catalog item is picked.
     #    NiceGUI passes an event object; event.value is the selected key (or None).
     def select_item(event):
@@ -57,9 +62,10 @@ def build_inventory_form(
             return
 
         row = catalog.get(event.value, {})
+        normalized_row = {normalize_key(k): v for k, v in row.items()}
         for col, widget in fields.items():
             # Convert to str because CSV values/widgets expect text values here.
-            widget.set_value(str(row.get(col, "")))
+            widget.set_value(str(normalized_row.get(normalize_key(col), "")))
 
     def clear_form(reset_selector=True):
         if reset_selector:

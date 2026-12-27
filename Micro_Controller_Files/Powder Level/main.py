@@ -37,7 +37,7 @@ HYST_PCT = 3             # Prevents chatter/re-beeping right on a boundary
 PING_INTERVAL_MS = 60    # 1 sonar ping every 60 ms (keeps echoes clean)
 SAMPLES = 5              # Rolling average window
 RED_ALARM_MS = 3_000     # TEST VALUE (bump to 10_000-30_000 for real press!)
-MAX_VALID_CM = 20.0     # Max distance. These sensors can measure pretty far. Max it setting for accurate failure
+MAX_VALID_CM = 20.0      # Cap distance so wall/ceiling echoes read as out-of-range
 
 # Lid or sensor fault detection
 last_good_ping_ms = ticks_ms()

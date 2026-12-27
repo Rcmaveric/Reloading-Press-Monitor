@@ -13,7 +13,7 @@ def build_menu_bar(restart_action, settings_action=None, about_description=None)
             # `or` fallback: uses the default text if about_description is None or "".
             ui.label(about_description or "NiceGUI Electronics Lab")
             ui.label("Brought to you by RCMaveric and his side kick Gipsy")
-            ui.label("Hardware-independent demonstration 14 Dec 2026")
+            ui.label("Modular Press Monitor — NiceGUI & MicroPython")
             ui.button("Close", on_click=about.close)
 
     with ui.dialog() as shutdown:

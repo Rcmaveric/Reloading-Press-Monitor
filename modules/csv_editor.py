@@ -144,9 +144,9 @@ def build_csv_editor(filename, title, on_saved=None):
 
         ui.notify("Spreadsheet saved successfully")
 
-        # Debug logs (safe to remove once you don't need them)
-        print("CSV saved:", csv_path)
-        print("Save callback:", on_saved)
+        # Debug logs (uncomment if troubleshooting saves)
+        # print("CSV saved:", csv_path)
+        # print("Save callback:", on_saved)
 
     # Toolbar
     with ui.row().classes("w-full items-center gap-2"):

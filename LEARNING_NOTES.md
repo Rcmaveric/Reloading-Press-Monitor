@@ -148,6 +148,12 @@ label = "PRESSED" if pressed else "RELEASED"
 - **REPL vs. USB serial app:** a Pico only has **one** USB serial port (`/dev/ttyACM0`). Disconnect MicroPico/REPL before running the Pi's GUI app, and wire a momentary button between **`RUN` (Pin 30)** and **`GND` (Pin 28)** for painless hard resets.
 - **RGB LED & PWM shutdown quirk (RP2040 / RP2350):** `pwm.deinit()` alone can leave an LED glowing after `Ctrl+C`. Reclaim the pins as `Pin(gp, Pin.OUT, value=0)` right after `.deinit()` in `finally:` so they turn stone-cold off.
 - **Check cheap clone modules with your own eyes:** Some `HW-478` / `KY-016` RGB boards ship **without** onboard current-limiting resistors — add `220 Ω–330 Ω` on R/G/B if you don't see SMD resistors. On classic `5V` `HC-SR04` sensors, always put a **voltage divider or logic level shifter** on `ECHO` so `5V` never hits a Pico GPIO, and cap `MAX_VALID_CM` so wall/ceiling echoes register as out-of-range (`fault`) instead of `0%` empty!
+- **Cheap USB webcams (`onn` / Sonix `3938:1300`) gotchas:**
+  - **Duplicate fake serial (`SN0001`):** Identical cameras overwrite each other inside `/dev/v4l/by-id/`. Use **`/dev/v4l/by-path/`** so each camera stays pinned to its physical USB port.
+  - **Pi 4 single USB 2.0 bus (`480 Mbps`):** All 4 USB ports share one USB 2.0 controller for USB 2.0 cams. Request **`MJPG`** (not default raw `YUYV`) so two cams share bandwidth cleanly.
+  - **Random `saturation = 0` (grayscale):** Force `cv2.CAP_PROP_SATURATION = 64` on connect so a camera can't come up in black & white.
+  - **Intermittent `VIDIOC_STREAMON: Protocol error`:** One `onn` unit randomly refuses the first stream-on or drops a startup frame regardless of USB port — tolerated via a 10-frame retry loop in `camera_tools.py`. When buying final borescopes/microscopes, look for **`UVC` + `MJPEG`** from reputable brands (e.g., Teslong / Logitech).
+  - **Motion blur:** Frame rate ≠ shutter speed — indoor auto-exposure slows the shutter down. Adding bright LED light at the work area freezes motion crisp!
 
 ---
 

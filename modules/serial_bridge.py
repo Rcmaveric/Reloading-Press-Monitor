@@ -7,8 +7,8 @@ import serial
 from serial.tools import list_ports
 
 
-class SerialCounterBridge:
-    """Auto-connects to a Pico over USB for Counter (PRESS/RESET) or Feeder (STATE:) messages."""
+class PicoSerialBridge:
+    """Auto-connects to a Pico over USB for Counter (PRESS/RESET) or Feeder/Powder (STATE:) messages."""
 
     def __init__(self, on_press=None, on_reset=None, on_state=None, serial_number=None, baudrate=115200):
         # Callbacks are passed in WITHOUT () so main.py decides what each event does.
@@ -121,3 +121,7 @@ class SerialCounterBridge:
                 with self._lock:
                     self.ser = None
                 time.sleep(2)
+
+
+# Backward-compatible alias in case older scripts import the original class name.
+SerialCounterBridge = PicoSerialBridge
