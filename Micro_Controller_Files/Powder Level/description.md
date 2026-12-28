@@ -15,29 +15,34 @@ A standalone MicroPython powder-hopper level gauge and alarm built for a Raspber
   - Blue → `GP18`
   - Red → `GP19`
   - Green → `GP20`
+- **2-Color Red/Green Latch Status LED** *(common cathode `-`, `220 Ω` resistor on each anode leg)*:
+  - Green → `GP0` *(solid Green = alive & no latch)*
+  - Red → `GP1` *(blinking Red = unacked latch, solid Red = acked latch)*
 - **Active Buzzer (active-high)** → `GP27`
 - **Mute Toggle Switch (active-low, `PULL_UP`)** → `GP13`
-- **`KY-004` Reset Button (active-low, `PULL_UP`)** → `GP12`
+- **`KY-004` Reset / Acknowledge Button (active-low, `PULL_UP`)** → `GP12`
 
 ## How It Works
 - **Measurement & Smoothing:** Sends one ultrasonic ping every `60 ms` and keeps a rolling 5-sample average mapped between `empty_cm` (`0%`) and `full_cm` (`100%`) from `powder_settings.json`.
 - **Hysteresis (`HYST_PCT = 3`):** Prevents boundary chatter and repeated beeps when the level hovers near a zone threshold.
 - **Zones & Alarms:**
   - **Green (`>= yellow_pct`, default `40%`):** Normal operation, quiet, resets caution flags.
-  - **Yellow (`red_pct` to `yellow_pct`, default `10–40%`):** Auto-clearing caution — emits a single non-blocking double-beep on entry.
-  - **Red (`< red_pct`, default `10%`):** Warning — after `RED_ALARM_MS` (bench test: `3_000` ms; raise to `10_000–30_000` ms for press use), latches a steady audible alarm until Reset is pressed (either `GP12` or clicking `Low Powder` in the GUI).
-  - **Blue (`dist is None` / `> MAX_VALID_CM` for `500 ms`):** Out-of-range / lid-open fault. Pauses the Red countdown and silences the buzzer while out of range (if an alarm was already latched, it resumes once a valid echo returns).
+  - **Yellow (`red_pct` to `yellow_pct`, default `10–40%`):** Auto-clearing caution — emits a single non-blocking double-beep on entry (suppressed while a Red latch is active/acked).
+  - **Red (`< red_pct`, default `10%`):** Warning — after `red_alarm_s` (default bench test: `3` s; operational: `10–30` s), latches a steady audible alarm until acknowledged & cleared via `GP12` or clicking `Low Powder` in the GUI.
+  - **Blue (`dist is None` / `> max_valid_cm` for `500 ms`):** Out-of-range / lid-open fault. Pauses the Red countdown and silences the buzzer while out of range (if an alarm was already latched, it resumes once a valid echo returns).
+- **Two-Stage Master Caution Reset (`GP12` / GUI `Low Powder`):** Press 1 while still empty acknowledges & silences both Red and Yellow beeps while keeping the latch ON (status LED turns solid Red). Press 2 after refilling clears the latch back to solid Green.
 - **Mute Switch (`GP13`):** Silences the buzzer without clearing the visual LED or latched alarm.
-- **Clean Shutdown:** On `Ctrl+C`, turns off the buzzer and RGB LED, calls `.deinit()` on all three PWM channels, and reclaims `GP18–20` as `Pin.OUT, value=0` so the LED never stays stuck on.
+- **Clean Shutdown:** On `Ctrl+C`, turns off the buzzer, status LED, and RGB LED, calls `.deinit()` on all three PWM channels, and reclaims `GP18–20` as `Pin.OUT, value=0` so the LED never stays stuck on.
 
 ## USB Serial Protocol
-- **Pico → Pi (sent on change):**
-  `STATE:{"powder_pct":62,"powder_zone":"ok","powder_alarm":0,"powder_muted":0}`
+- **Pico → Pi (sent on change OR every `2 s` heartbeat so boot/reconnect never sticks Blue):**
+  `STATE:{"powder_pct":62,"powder_zone":"ok","powder_alarm":0,"powder_muted":0,"powder_acked":0}`
 - **Pi → Pico commands:**
   - `GET_STATE` — requests an immediate `STATE:` push
-  - `RESET_LATCH` — clears `red_alarm` and restarts the Red countdown
+  - `RESET_LATCH` — two-stage acknowledge / clear for `red_alarm`
+  - `SET_CONFIG:{...}` — validates & saves `powder_settings.json` (`empty_cm`, `full_cm`, `max_valid_cm`, `yellow_pct`, `red_pct`, `red_alarm_s`) live with **no reboot**
+  - `REBOOT` — remote Pico reset
 
 ## Planned Upgrades
 - Swap `HC-SR04` for a short-range `VL6180X` / `VL53L0X` I2C laser Time-of-Flight (ToF) sensor (better narrow-hopper accuracy, no blind zone).
 - Add an OLED display + 5-way / analog joystick local calibration menu (center = open/save/exit, up/down = navigate & adjust, left/right = select/back).
-- Sync `powder_settings.json` calibration and thresholds (`empty_cm`, `full_cm`, `yellow_pct`, `red_pct`) with the NiceGUI Settings dialog, plus a GUI Silence button.

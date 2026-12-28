@@ -30,7 +30,7 @@
   - Created `assets/logo_github.png` (`720×720`, `883.4 KB` for GitHub `< 1 MB` limit); trimmed `logo3.png` / `logo5.png`; added `4:1` banner `logo5_2.png` (`2048×512`) and locked `dashboard.py` logo card height (`max-h-44`) for consistent Android tablet zoom.
 
 ## 2. Current Notes
-- Delete `assets/logo2.png` whenever convenient (old placeholder logo).
+- Removed `assets/logo2.png` from GitHub hosting (kept backed up locally in Pi Pictures folder).
 - Reminder: `Motor Control` fresh defaults start at `0%` speed — bump speed above `0%` after deleting/recreating `feeder_settings.json`.
 - Both `onn` webcams remain on the replacement list (`UVC` + `MJPEG` borescopes/microscopes), though swapping the flakier unit onto the hub with the Teslong endoscope connected cleanly on first try.
 
