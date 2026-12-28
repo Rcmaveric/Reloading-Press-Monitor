@@ -73,6 +73,17 @@ flowchart LR
 | Pin 32 | `GP27` / LDR2 (Bullet) | Grey | LDR2 | TP2 | Voltage divider (`3.3V` + `10 kΩ`) |
 | Pin 34 | `GP28` / LDR1 (Case) | White | LDR1 | TP1 | Voltage divider (`3.3V` + `10 kΩ`) |
 
+### Additional Motor Control Per-Channel Status LEDs
+*(One discrete LED lit per active channel; `GP18`/`GP19` above are assigned to Case Red/Yellow, and `GP20` stays reserved for Case motor PWM!)*
+| Board Pin | GPIO / Function | Channel | Color | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Pin 20 | `GP15` | Case Feeder | Green | Series resistor (`220–330 Ω`) — active & clear |
+| Pin 25 | `GP19` | Case Feeder | Yellow | Low caution (reassigned from shared) |
+| Pin 24 | `GP18` | Case Feeder | Red | Empty latch (blink = unacked, solid = acked) |
+| Pin 21 | `GP16` | Bullet Feeder | Green | Series resistor (`220–330 Ω`) — active & clear |
+| Pin 1 | `GP0` | Bullet Feeder | Yellow | Low caution |
+| Pin 2 | `GP1` | Bullet Feeder | Red | Empty latch (blink = unacked, solid = acked) |
+
 ---
 
 ## 3. Powder Level Sensor Pico (`HC-SR04` + `HW-478` RGB)
@@ -80,6 +91,8 @@ flowchart LR
 ### Pinout Connections
 | Board Pin | GPIO / Function | Wire Color | Destination Component | Component Pin | Notes / Voltage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| Pin 1 | `GP0` / Green Status | — | RG Led Module | Green Pin | 220 Ohm Current limiter |
+| Pin 2 | `GP1` / Red Status | — | RG Led Module | Red Pin | 220 Ohm Current limiter |
 | Pin 16 | `GP12` / Alarm Reset | — | `KY-004` Button | Signal (`S`) | Active-low (`PULL_UP`, `VCC` to `3.3V`) |
 | Pin 17 | `GP13` / Mute Toggle | Grey | Toggle Switch | Left | Active-low (center pin to GND; right unused) |
 | Pin 21 | `GP16` / Trigger | Blue | `HC-SR04` Sonar | `TRIG` | Through logic level shifter (`3.3V ↔ 5V`) |

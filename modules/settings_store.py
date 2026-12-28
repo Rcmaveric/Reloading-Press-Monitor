@@ -7,8 +7,8 @@ from pathlib import Path
 # Master template of every allowed setting and its default value/type.
 # validate_settings() uses this dict to fill missing keys AND enforce types.
 DEFAULT_SETTINGS = {
-    "application_name": "Gipsy Industries: Computer",
-    "logo_file": "logo.png",
+    "application_name": "Press Monitor: Computer",
+    "logo_file": "logo5_2.png",
     "camera_mode": "placeholder",
 
     "cam1_name": "Camera 1",
@@ -36,11 +36,25 @@ DEFAULT_SETTINGS = {
     "show_warning_low_bullets": True,
     "show_warning_binding": True,
 
-    # Counter Pico feature toggles (default Basic mode; require auto-reboot to apply)
+    # Counter Pico feature toggles (default Basic mode; toggles auto-reboot Pico)
     "counter_use_ir_drop_sensor": False,
     "counter_use_limit_switches": False,
     "counter_use_primer_ldr": False,
     "counter_use_vibrators": False,
+
+    # Counter Pico timings (apply live with NO reboot; test vs. operational noted)
+    "counter_vib_pulse_ms": 300,     # Auto vibrator pulse (ms)
+    "counter_bind_s": 4,             # Test: 4s | Operational: 10–15s
+    "counter_primer_low_s": 3,       # Test: 3s | Operational: 60–120s
+    "counter_primer_empty_s": 6,     # Test: 6s | Operational: 120–240s
+
+    # Feeder / Motor Control Pico channel toggles (toggles auto-reboot Pico)
+    "feeder_use_case": True,
+    "feeder_use_bullet": True,
+
+    # Feeder / Motor Control Pico watchdog timings (apply live with NO reboot)
+    "feeder_low_s": 5,               # Test: 5s | Operational: 120s (2 min)
+    "feeder_empty_s": 10,            # Test: 10s | Operational: 300s (5 min)
 
     # Powder Level Pico calibration & zone thresholds (apply live on save)
     "powder_empty_cm": 10.0,
@@ -48,6 +62,7 @@ DEFAULT_SETTINGS = {
     "powder_max_valid_cm": 20.0,
     "powder_yellow_pct": 40,
     "powder_red_pct": 10,
+    "powder_red_alarm_s": 3,         # Test: 3s | Operational: 10–30s
 }
 
 # Choice dictionaries map {saved_value: label_shown_in_settings_ui}.
@@ -86,6 +101,11 @@ COUNTER_FEATURE_OPTIONS = {
     "counter_use_limit_switches": "Limit switches & binding (GP6/GP7)",
     "counter_use_primer_ldr": "Primer LDR watchdog (GP26)",
     "counter_use_vibrators": "Vibrators & buzz buttons (GP2/GP3)",
+}
+
+FEEDER_FEATURE_OPTIONS = {
+    "feeder_use_case": "Case Feeder channel (GP20/GP28/LEDs)",
+    "feeder_use_bullet": "Bullet Feeder channel (GP22/GP27/LEDs)",
 }
 
 
@@ -183,6 +203,16 @@ def validate_settings(values):
         raise ValueError("Powder Max Valid distance must be >= Empty distance")
     if not (0 <= settings["powder_red_pct"] < settings["powder_yellow_pct"] <= 100):
         raise ValueError("Powder thresholds must satisfy 0 <= Red < Yellow <= 100")
+    if settings["powder_red_alarm_s"] < 1:
+        raise ValueError("Powder Red alarm delay must be >= 1 second")
+    if settings["counter_vib_pulse_ms"] < 50:
+        raise ValueError("Vibrator pulse must be >= 50 ms")
+    if settings["counter_bind_s"] < 1:
+        raise ValueError("Binding timeout must be >= 1 second")
+    if settings["counter_primer_low_s"] < 1 or settings["counter_primer_empty_s"] <= settings["counter_primer_low_s"]:
+        raise ValueError("Primer timers must satisfy 1 <= Low < Empty (seconds)")
+    if settings["feeder_low_s"] < 1 or settings["feeder_empty_s"] <= settings["feeder_low_s"]:
+        raise ValueError("Feeder timers must satisfy 1 <= Low < Empty (seconds)")
 
     return settings
 

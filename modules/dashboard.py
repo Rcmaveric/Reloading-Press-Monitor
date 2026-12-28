@@ -68,7 +68,7 @@ def build_dashboard(counter_state, on_reset=None, on_increment=None, settings=No
                 if settings["show_logo"]:
                     logo_path = resolve_logo_file(settings["logo_file"])
                     if logo_path is not None:
-                        logo_card(str(logo_path), width="w-full", size="w-80")
+                        logo_card(str(logo_path), width="w-full", size="w-full max-w-[600px] max-h-44")
                     else:
                         with ui.card().classes("w-full items-center"):
                             ui.label("Logo image unavailable")

@@ -24,21 +24,21 @@ I own several Lee reloading presses — primarily a Lee Progressive Press — an
 - **Working:**
   - Dual live USB cameras (`MJPG` @ `30 fps` capture / `20 fps` browser preview, per-port `/dev/v4l/by-path` discovery, 3-attempt auto-retry on connect).
   - **Enhanced Counter V2** live sync over USB serial (`count`, `Low Primers`, `Binding`, shared reset, dynamic **Buzz Primer** / **Buzz Powder** buttons that hide when vibrators are disabled).
-  - Dual-channel **Feeder Motor Controller** integration (speed sliders snapped to `5%`, `Auto` toggle, press-and-hold `Feed`, persistent flash settings).
-  - Live vertical **Powder Level** gauge & **Low Powder** button (Green / Yellow / Red + Blue out-of-range fault).
-  - **All 5 warning indicators live** (`Low Cases`, `Low Powder`, `Low Primers`, `Low Bullets`, `Binding`).
-  - **Settings dialog (`File → Settings`):** Configures Counter V2 modules (`counter_settings.json`, auto-reboots the Counter Pico *only* when its toggles actually change) and Powder Level calibration/zones (`powder_settings.json`, including `powder_max_valid_cm`, applied live immediately).
+  - Configurable 1-/2-channel **Feeder Motor Controller** integration (`Progressive` dual-channel vs. single-hopper `APP` press modes; unused feeder card hides automatically; speed sliders snapped to `5%`, `Auto` toggle, press-and-hold `Feed`, persistent flash settings).
+  - Live vertical **Powder Level** gauge & **Low Powder** button (Green / Yellow / Red + Blue out-of-range fault; `2 s` heartbeat + `0.1 s` DTR settle fix eliminate stuck-Blue boot reads).
+  - **All 5 warning indicators live** (`Low Cases`, `Low Powder`, `Low Primers`, `Low Bullets`, `Binding`) with independent two-stage Master Caution Acknowledge → Reset on all 3 Picos.
+  - **Settings dialog (`File → Settings`):** Configures all 3 Picos — **Counter V2** toggles & timings (`counter_settings.json`), **Feeder** channel toggles & timings (`feeder_settings.json`), and **Powder Level** calibration/zones/alarm delay (`powder_settings.json`). Feature/channel toggles auto-reboot only the affected Pico; timing & calibration changes apply live with zero reboot. Default title: **`Press Monitor: Computer`**, default banner: **`logo5_2.png`**.
   - Form Logging with recipe auto-fill (`normalize_key()` handles header casing/underscore differences) and editable CSV spreadsheet tabs.
 - **Planned:**
-  - Expose test vs. operational watchdog timings inside the GUI Settings dialog (with suggested values).
+  - Dual-relay safety interlock & `22 mm` `1 NC + 1 NO` hardwired E-stop (bench sim ready using `SSR-41FDD` DC-to-DC SSRs).
   - Solo LCD/OLED calibration wizard for Powder Level (max container depth → empty → full).
-  - Replace flaky `onn` webcams with proper UVC + MJPEG borescope/microscope cameras.
+  - `5 mm` IR break-beam chute curtain (`2–3×` pairs) and `UVC` + `MJPEG` borescope/microscope cameras.
 
 ### Hardware Modules (`Micro_Controller_Files/`)
 - **Counter — V1 (`Counter/`, legacy):** Original basic microswitch + 20×4 I2C LCD counter kept for reference/fallback (no longer actively developed).
-- **Enhanced Counter — V2 (`Enhanced Counter/`, current / main):** Single configurable Pico firmware driven by `counter_settings.json` (presets: **Basic**, **Turret**, **IR + Vibrators**, **Enhanced/Progressive**). Only initializes enabled pins! Includes `KY-032` 38 kHz IR drop IRQ or manual `GP8` button, Primer LDR watchdog, Extend/Retract limit switches with retract vibrator pulse & mid-stroke Binding timer, manual/remote Buzz buttons, 20×4 LCD alerts, buzzer/mute, and `SET_CONFIG:` + auto-reboot over USB serial.
-- **Motor Control (`Motor Control/`):** Dual-channel PWM motor controller for Case & Bullet feeders with manual Feed, Auto mode, persistent speeds (`feeder_settings.json`), two-stage LDR break-beam watchdog (Yellow auto-clears; Red shuts down Auto and latches until reset), LEDs, and optional muted active buzzer.
-- **Powder Level (`Powder Level/`):** `HC-SR04` ultrasonic sensor (via logic level shifter), `HW-478` RGB LED (Green / Yellow / Red + Blue out-of-range fault), active buzzer with mute switch (`GP13`), `KY-004` reset button (`GP12`), persistent `powder_settings.json` (`empty_cm`, `full_cm`, `max_valid_cm`, `yellow_pct`, `red_pct`), live `SET_CONFIG:` / `REBOOT` over USB serial, and sync to the GUI's Powder Level gauge & Low Powder button.
+- **Enhanced Counter — V2 (`Enhanced Counter/`, current / main):** Single configurable Pico firmware driven by `counter_settings.json` (presets: **Basic**, **Turret**, **IR + Vibrators**, **Enhanced/Progressive**). Only initializes enabled pins! Includes `KY-032` 38 kHz IR drop IRQ or manual `GP8` button, Primer LDR watchdog, Extend/Retract limit switches with retract vibrator pulse & mid-stroke Binding timer, manual/remote Buzz buttons, configurable `vib_pulse_ms`/`bind_s`/`primer_low_s`/`primer_empty_s` (live, no reboot), independent per-fault Master Caution Ack/Reset with `[ACK]` LCD tags, buzzer/mute, and smart `SET_CONFIG:` over USB serial.
+- **Motor Control (`Motor Control/`):** Configurable 1- or 2-channel PWM motor controller for **Case** & **Bullet** feeders (`use_case_feeder`/`use_bullet_feeder` presets for Progressive vs. single-hopper APP presses), per-channel discrete status LEDs (`Case`: `GP15/19/18`, `Bullet`: `GP16/0/1`), manual Feed, Auto mode, persistent speeds (`feeder_settings.json`, default **`0%`** — raise speed before testing!), configurable `low_s`/`empty_s`, independent per-channel Master Caution Ack/Reset, and smart `SET_CONFIG:` / `REBOOT` over USB serial.
+- **Powder Level (`Powder Level/`):** `HC-SR04` ultrasonic sensor (via logic level shifter), `HW-478` RGB LED (Green / Yellow / Red + Blue out-of-range fault), 2-color Red/Green latch status LED (`GP0`/`GP1`, `220 Ω` per leg; solid Green = alive & clear, blinking Red = unacked, solid Red = acked), active buzzer with mute switch (`GP13`), `KY-004` reset button (`GP12`), persistent `powder_settings.json` (`empty_cm`, `full_cm`, `max_valid_cm`, `yellow_pct`, `red_pct`, `red_alarm_s`), Yellow beep suppression while latched, `2 s` `STATE:` heartbeat, live `SET_CONFIG:` / `REBOOT` over USB serial, and sync to the GUI's Powder Level gauge & Low Powder button.
 
 ## Project Structure
 
@@ -53,6 +53,7 @@ I own several Lee reloading presses — primarily a Lee Progressive Press — an
 | `Archived_GUIs/` | Historical evolution of the GUI (`guizero` → `Tkinter` → class-based `Tkinter` → `NiceGUI`). |
 | `Ideas/` | Planning mockup (`GUI.png`), flow chart (`Idea_Flow_Chart.jpg`), and schematic (`RPI_circuit.cddx` / `RPI_circuit.png`). |
 | `LEARNING_NOTES.md` | Plain-English reference notes on NiceGUI, MicroPython, Python quirks, and hardware gotchas. |
+| `INVENTORY.md` | Current bench inventory, incoming orders, prioritized shopping list, and AFCS-style Uncoupled/Coupled power architecture notes. |
 | `PROJECT_STATE.md` | Running handoff log of completed work, active notes, and next steps. |
 
 ## Credits & Useful Links

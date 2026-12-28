@@ -27,10 +27,12 @@ def build_image_panel(
     settings = DEFAULT_SETTINGS if settings is None else settings
     camera_mode = settings["camera_mode"]
     show_sliders = settings["show_sliders"]
+    show_case = show_sliders and settings.get("feeder_use_case", True)
+    show_bullet = show_sliders and settings.get("feeder_use_bullet", True)
 
     # Don't render an empty spacer row when both cameras and sliders are hidden.
     # Returning the empty dict keeps callers safe (no None-check crash).
-    if camera_mode == "disabled" and not show_sliders:
+    if camera_mode == "disabled" and not (show_case or show_bullet):
         return slider_controls
 
     available_images = list_placeholder_files()
@@ -39,7 +41,7 @@ def build_image_panel(
         "w-full justify-center items-stretch gap-8"
     ):
 
-        if show_sliders:
+        if show_case:
             # Left card: Case Feeder. Stores (set_speed, set_auto) under "case".
             slider_controls["case"] = build_slider_card(
                 "Case Feeder",
@@ -74,7 +76,7 @@ def build_image_panel(
                     device=settings[f"{slot}_device"],
                 )
 
-        if show_sliders:
+        if show_bullet:
             # Right card: Bullet Feeder. No hardcoded starting value so the
             # card syncs directly from the Pico's saved speed on connect.
             slider_controls["bullet"] = build_slider_card(

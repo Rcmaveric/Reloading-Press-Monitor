@@ -85,11 +85,13 @@ class PicoSerialBridge:
                 # timeout=0.2 keeps readline() from blocking forever so stop()
                 # can shut down quickly instead of hanging for the next line.
                 with serial.Serial(port, self.baudrate, timeout=0.2) as ser:
+                    # Give RP2040 USB-CDC DTR a moment to settle so the first
+                    # GET_STATE command isn't dropped on connect.
+                    time.sleep(0.1)
                     with self._lock:
                         self.ser = ser
-                        # Ask the Feeder Pico to push its saved speeds/latches
-                        # immediately on connect (kept inside the lock so send()
-                        # from the UI thread can't collide with this write).
+                        # Ask the Pico to push its saved state immediately on connect
+                        # (kept inside the lock so UI send() calls can't collide).
                         if self.on_state is not None:
                             ser.write(b"GET_STATE\n")
                             ser.flush()

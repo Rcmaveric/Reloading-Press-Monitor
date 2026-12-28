@@ -74,20 +74,26 @@ counter_state = {
     "count": 0,
     "primer_low": 0,
     "primer_empty": 0,
+    "primer_acked": 0,
     "binding": 0,
+    "binding_acked": 0,
     "muted": 0,
 }
 
 # Shared dict "box" mirroring the Feeder Pico's STATE:{...} JSON payload.
 feeder_state = {
+    "use_case_feeder": 1,
+    "use_bullet_feeder": 1,
     "case_pct": 0,
     "case_auto": 0,
     "case_low": 0,
     "case_empty": 0,
+    "case_acked": 0,
     "bullet_pct": 0,
     "bullet_auto": 0,
     "bullet_low": 0,
     "bullet_empty": 0,
+    "bullet_acked": 0,
 }
 
 # Shared dict "box" mirroring the Powder Level Pico's STATE:{...} JSON payload.
@@ -96,6 +102,7 @@ powder_state = {
     "powder_zone": "fault",
     "powder_alarm": 0,
     "powder_muted": 0,
+    "powder_acked": 0,
 }
 
 
@@ -199,18 +206,38 @@ def main_page():
     ui.page_title(settings["application_name"])
 
     def push_hardware_settings(saved):
-        """Send updated Counter/Powder configs ONLY for values that actually changed."""
+        """Send updated configs ONLY to Picos whose settings actually changed."""
         counter_cfg = {
             "use_ir_drop_sensor": saved["counter_use_ir_drop_sensor"],
             "use_limit_switches": saved["counter_use_limit_switches"],
             "use_primer_ldr": saved["counter_use_primer_ldr"],
             "use_vibrators": saved["counter_use_vibrators"],
+            "vib_pulse_ms": saved["counter_vib_pulse_ms"],
+            "bind_s": saved["counter_bind_s"],
+            "primer_low_s": saved["counter_primer_low_s"],
+            "primer_empty_s": saved["counter_primer_empty_s"],
         }
         prev_counter_cfg = {
             "use_ir_drop_sensor": settings["counter_use_ir_drop_sensor"],
             "use_limit_switches": settings["counter_use_limit_switches"],
             "use_primer_ldr": settings["counter_use_primer_ldr"],
             "use_vibrators": settings["counter_use_vibrators"],
+            "vib_pulse_ms": settings["counter_vib_pulse_ms"],
+            "bind_s": settings["counter_bind_s"],
+            "primer_low_s": settings["counter_primer_low_s"],
+            "primer_empty_s": settings["counter_primer_empty_s"],
+        }
+        feeder_cfg = {
+            "use_case_feeder": saved["feeder_use_case"],
+            "use_bullet_feeder": saved["feeder_use_bullet"],
+            "low_s": saved["feeder_low_s"],
+            "empty_s": saved["feeder_empty_s"],
+        }
+        prev_feeder_cfg = {
+            "use_case_feeder": settings["feeder_use_case"],
+            "use_bullet_feeder": settings["feeder_use_bullet"],
+            "low_s": settings["feeder_low_s"],
+            "empty_s": settings["feeder_empty_s"],
         }
         powder_cfg = {
             "empty_cm": saved["powder_empty_cm"],
@@ -218,6 +245,7 @@ def main_page():
             "max_valid_cm": saved["powder_max_valid_cm"],
             "yellow_pct": saved["powder_yellow_pct"],
             "red_pct": saved["powder_red_pct"],
+            "red_alarm_s": saved["powder_red_alarm_s"],
         }
         prev_powder_cfg = {
             "empty_cm": settings["powder_empty_cm"],
@@ -225,9 +253,12 @@ def main_page():
             "max_valid_cm": settings["powder_max_valid_cm"],
             "yellow_pct": settings["powder_yellow_pct"],
             "red_pct": settings["powder_red_pct"],
+            "red_alarm_s": settings["powder_red_alarm_s"],
         }
         if counter_cfg != prev_counter_cfg:
             counter_bridge.send("SET_CONFIG:" + json.dumps(counter_cfg))
+        if feeder_cfg != prev_feeder_cfg:
+            feeder_bridge.send("SET_CONFIG:" + json.dumps(feeder_cfg))
         if powder_cfg != prev_powder_cfg:
             powder_bridge.send("SET_CONFIG:" + json.dumps(powder_cfg))
         settings.update(saved)

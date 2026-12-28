@@ -7,6 +7,7 @@ from modules.settings_store import (
     COUNTER_FEATURE_OPTIONS,
     DASHBOARD_OPTIONS,
     DEFAULT_SETTINGS,
+    FEEDER_FEATURE_OPTIONS,
     TAB_OPTIONS,
     WARNING_OPTIONS,
     list_logo_files,
@@ -198,13 +199,56 @@ def build_settings_dialog(
                     fields[key] = ui.checkbox(label, value=DEFAULT_SETTINGS[key])
 
             ui.separator()
-            ui.label("Counter Pico modules").classes("font-medium")
+            ui.label("Counter Pico (V2)").classes("font-medium")
             ui.label(
-                "Saves to counter_settings.json on the Pico and auto-reboots it to apply."
+                "Saves to counter_settings.json. Feature toggles auto-reboot the Pico; "
+                "timings apply live (no reboot)."
             ).classes("text-xs text-grey")
             with ui.grid(columns=2).classes("w-full gap-1"):
                 for key, label in COUNTER_FEATURE_OPTIONS.items():
                     fields[key] = ui.checkbox(label, value=DEFAULT_SETTINGS[key])
+            with ui.grid(columns=2).classes("w-full gap-3 mt-1"):
+                fields["counter_vib_pulse_ms"] = ui.number(
+                    "Vibrator pulse (ms)",
+                    value=DEFAULT_SETTINGS["counter_vib_pulse_ms"],
+                    min=50, max=5000, step=50,
+                ).classes("w-full").props("dense outlined")
+                fields["counter_bind_s"] = ui.number(
+                    "Binding timeout (s) — test: 4 / op: 10–15",
+                    value=DEFAULT_SETTINGS["counter_bind_s"],
+                    min=1, max=300, step=1,
+                ).classes("w-full").props("dense outlined")
+                fields["counter_primer_low_s"] = ui.number(
+                    "Primer low (s) — test: 3 / op: 60–120",
+                    value=DEFAULT_SETTINGS["counter_primer_low_s"],
+                    min=1, max=600, step=1,
+                ).classes("w-full").props("dense outlined")
+                fields["counter_primer_empty_s"] = ui.number(
+                    "Primer empty (s) — test: 6 / op: 120–240",
+                    value=DEFAULT_SETTINGS["counter_primer_empty_s"],
+                    min=2, max=1200, step=1,
+                ).classes("w-full").props("dense outlined")
+
+            ui.separator()
+            ui.label("Feeder / Motor Control Pico").classes("font-medium")
+            ui.label(
+                "Saves to feeder_settings.json. Channel toggles auto-reboot the Pico "
+                "(presets for Progressive vs. single-hopper APP); timings apply live."
+            ).classes("text-xs text-grey")
+            with ui.grid(columns=2).classes("w-full gap-1"):
+                for key, label in FEEDER_FEATURE_OPTIONS.items():
+                    fields[key] = ui.checkbox(label, value=DEFAULT_SETTINGS[key])
+            with ui.grid(columns=2).classes("w-full gap-3 mt-1"):
+                fields["feeder_low_s"] = ui.number(
+                    "Feeder low (s) — test: 5 / op: 120",
+                    value=DEFAULT_SETTINGS["feeder_low_s"],
+                    min=1, max=600, step=1,
+                ).classes("w-full").props("dense outlined")
+                fields["feeder_empty_s"] = ui.number(
+                    "Feeder empty (s) — test: 10 / op: 300",
+                    value=DEFAULT_SETTINGS["feeder_empty_s"],
+                    min=2, max=1200, step=1,
+                ).classes("w-full").props("dense outlined")
 
             ui.separator()
             ui.label("Powder Level Pico").classes("font-medium")
@@ -236,6 +280,11 @@ def build_settings_dialog(
                     "Red warning (%)",
                     value=DEFAULT_SETTINGS["powder_red_pct"],
                     min=0, max=99, step=1,
+                ).classes("w-full").props("dense outlined")
+                fields["powder_red_alarm_s"] = ui.number(
+                    "Red alarm delay (s) — test: 3 / op: 10–30",
+                    value=DEFAULT_SETTINGS["powder_red_alarm_s"],
+                    min=1, max=300, step=1,
                 ).classes("w-full").props("dense outlined")
 
             ui.separator()
