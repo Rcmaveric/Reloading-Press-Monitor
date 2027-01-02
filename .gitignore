@@ -232,3 +232,14 @@ __marimo__/
 **/.env.*
 **/secrets.json
 **/data/*.csv.tmp
+
+# Personal SQLite database & target photos (keep only public sample files tracked)
+data/reloading.db
+data/*.db-wal
+data/*.db-shm
+data/*.db.bak*
+data/group_photos/*
+!data/group_photos/sample_group_target.png
+
+# Local-only planning notes
+Ideas/Press_Automation_Methods.md

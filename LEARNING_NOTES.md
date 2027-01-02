@@ -193,3 +193,41 @@ Plain-English guide to how NiceGUI builds screens and talks to your Python code:
 
 ### Quick `step` note
 - On `ui.slider(min=0, max=100, step=1, ...)`, `step=1` gives fine control from the GUI (the Pico accepts any `0–100` integer); `step=5` matches the physical `+5`/`-5` breadboard buttons and sends fewer updates while dragging.
+
+---
+
+## 10. Project Coding Conventions & Docstring Style
+
+So you can drop back into any file after a weekend of chickens, fence building, or fishing and immediately know what everything does:
+
+### File Section Banners (`# ====`)
+Group every Python / MicroPython file into predictable top-to-bottom sections (matching all 3 Pico `main.py` files):
+```python
+# =============================================================================
+# CONFIGURATION & CONSTANTS
+# =============================================================================
+```
+Typical order: **Module docstring** → **Imports** → **Configuration & Constants (incl. Pin Map)** → **Helpers (Settings / DB / Hardware)** → **UI Builders or Initial Runtime State** → **Main Loop / `@ui.page("/")`** → **`if __name__ == "__main__":` / `finally:` cleanup**.
+
+### Naming Conventions
+- **Files, functions, variables:** `snake_case` (`open_database`, `cartridge_select`, `bullet_feeder_speed_pct`)
+- **Constants (unchanged at runtime):** `UPPER_SNAKE_CASE` (`DB_PATH`, `BENCH_COLUMNS`, `PWM_MAX_DUTY`)
+- **Classes:** `PascalCase` (`PicoSerialBridge`, `I2cLcd`)
+- **Spell out cryptic abbreviations:** prefer `open_database()` over `get_conn()`, `bullet_feeder_speed_pct` over `bullet_pct`, `delete_button` over `del_btn`. *(Short words that are already crystal clear in context — like `fetch_rows()` or `fetch_stats()` inside a single-table module — are totally fine!)*
+- **Helpful action prefixes:**
+  - `fetch_*` → reads data from SQLite / source
+  - `build_*` → draws a NiceGUI widget/card/dialog and returns helper callbacks
+  - `handle_*` → runs when a button is clicked or an event fires
+  - `refresh_*` → updates widgets already on screen
+  - `is_*` / `use_*` → `True`/`False` boolean flags
+
+### `"""Docstrings"""` vs. `# Comments`
+- **`"""Docstring"""` (first line inside a file, `def`, or `class`):** Official placard saying **what** it does. Python stores it on the function so **VS Code shows it as a hover tooltip everywhere it's called!**
+- **`# Comment` (anywhere else):** Sticky note explaining **why** a tricky line works that way, plus **inline value ranges/units**:
+  ```python
+  duty_cycle = 0  # 0–65535 (0 = off, 65535 = max speed)
+  ```
+
+### VS Code Rename Tip (`F2`)
+Click any function, constant, or variable name and press **`F2`** (**Rename Symbol**) — VS Code safely renames the definition *and* every call site across the file (no broken find-and-replace accidents!).
+

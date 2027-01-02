@@ -103,14 +103,15 @@ def build_inventory_form(
 
         ui.notify("Record saved")
 
-    def copy_record():
+    async def copy_record():
         # Tab-separated text pastes straight into Excel / Google Sheets columns.
         text = "\t".join(
             str(widget.value) if widget.value is not None else ""
             for widget in fields.values()
         )
 
-        ui.clipboard.write(text)
+        await ui.clipboard.write(text)
+        ui.notify("Copied tab-separated row to clipboard")
 
     # 4. Build the UI
     with ui.card().classes("w-full"):
@@ -121,18 +122,7 @@ def build_inventory_form(
             for col in fieldnames:
                 # Any column with "date" in its header automatically gets a calendar popup.
                 if "date" in col.lower():
-                    with ui.input(label=col, value="").classes("w-36 shrink-0") as date_input:
-                        # `no-parent-event` keeps the menu from auto-toggling weirdly;
-                        # we open/close it explicitly via menu.open / menu.close below.
-                        with ui.menu().props("no-parent-event") as menu:
-                            # Two-way binding between the calendar picker and the text box.
-                            with ui.date().bind_value(date_input):
-                                with ui.row().classes("justify-end"):
-                                    ui.button("Close", on_click=menu.close).props("flat")
-                        with date_input.add_slot("append"):
-                            ui.icon("edit_calendar").on("click", menu.open).classes("cursor-pointer")
-                        date_input.on("click", menu.open)
-                    fields[col] = date_input
+                    fields[col] = ui.date_input(label=col, value="").classes("w-40 shrink-0")
                 else:
                     fields[col] = ui.input(label=col, value="").classes("w-32 shrink-0")
 

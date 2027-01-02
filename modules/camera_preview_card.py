@@ -5,8 +5,17 @@ import base64
 from pathlib import Path
 from datetime import datetime
 import re
-from nicegui import app, ui
+from nicegui import app, run, ui
 from modules.camera_tools import Camera, discover_cameras
+
+
+def _encode_frame_jpeg(frame):
+    """Encode an OpenCV BGR frame to a base64 JPEG data URI (runs off-loop)."""
+    success, encoded = cv2.imencode(".jpg", frame)
+    if not success:
+        return None
+    data = base64.b64encode(encoded.tobytes()).decode("ascii")
+    return f"data:image/jpeg;base64,{data}"
 
 # Path.home() resolves to the current user's home folder (e.g. /home/rye).
 SNAPSHOT_DIR = Path.home() / "Pictures" / "Reloading_Press_Monitor"
@@ -23,6 +32,8 @@ def camera_preview_card(title="Camera", slot_id=None, device=""):
     # Private per-card state (modified inside inner functions using `nonlocal`).
     camera = None
     active_device = None
+    last_frame_id = None
+    encoding = False
 
     def availability_text():
 
@@ -35,11 +46,13 @@ def camera_preview_card(title="Camera", slot_id=None, device=""):
         return "Ready"
 
     def release_camera():
-        nonlocal camera, active_device
+        nonlocal camera, active_device, last_frame_id
 
         if camera is not None:
             camera.stop()
             camera = None
+
+        last_frame_id = None
 
         if active_device is not None:
             # discard() removes the item if present and does NOT crash if missing.
@@ -141,9 +154,10 @@ def camera_preview_card(title="Camera", slot_id=None, device=""):
         ui.notify(f"Saved: {filename}", type="positive")
         print("Image saved:", filepath)
 
-    def update_preview():
+    async def update_preview():
+        nonlocal last_frame_id, encoding
 
-        if camera is None:
+        if camera is None or encoding:
             return
 
         if not camera.running.is_set():
@@ -152,25 +166,19 @@ def camera_preview_card(title="Camera", slot_id=None, device=""):
             return
 
         frame = camera.get_frame()
+        if frame is None or id(frame) == last_frame_id:
+            return
 
-        if frame is not None:
-            # Stream live frames straight to the browser without saving temp files:
-            # NumPy image -> JPEG bytes -> base64 text -> HTML data URI.
-            success, encoded = cv2.imencode(
-                ".jpg", frame
-            )
-
-            if success:
-
-                data = base64.b64encode(
-                    encoded.tobytes()
-                ).decode("ascii")
-
-                preview.set_source(
-                    f"data:image/jpeg;base64,{data}"
-                )
-
+        # Offload JPEG/base64 encoding so the shared asyncio UI loop stays responsive.
+        encoding = True
+        try:
+            source = await run.io_bound(_encode_frame_jpeg, frame.copy())
+            if source is not None and camera is not None:
+                last_frame_id = id(frame)
+                preview.set_source(source)
                 preview.set_visibility(True)
+        finally:
+            encoding = False
 
     with ui.card().classes("w-[600px] items-center"):
 

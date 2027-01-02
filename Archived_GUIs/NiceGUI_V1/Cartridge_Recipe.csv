@@ -1,0 +1,13 @@
+Cartridge,Caliber,Bullet,Bullet Type,Charge,Powder Type,Charge Volume,Case,Case Length,COAL,Primer
+9mm Luger (9MM-02),.356,115 Generic,LRN,5.1,Hodgdon CFE Pistol,,Mixed,.754,1.100,Small Pistol
+9mm Luger (9MM-04),.356,115 Generic,LRN,4.5,Winchester 231,,Mixed,.754,1.100,Small Pistol
+12 Gauge (12G-03),.729,492 gr (1 1/8 oz) Lead,Lead Shot (Target),19.0,IMR 700-X,,Fiocchi US Target,2.75,2.300,Fiocchi 616
+12 Gauge (12G-08),.729,492 gr (1 1/8 oz) Lead,Lead Shot (Target),18.0,Alliant Red Dot,,Fed. Paper Target,2.75,2.300,Fed. 209A
+6.5 Grendel (65G-04),.266,126 NOE,266-125 FN Cast GC,23.0,Alliant AR-Comp,,Hornady,1.515,2.195,Large Rifle
+6.5 Grendel (65G-09),.266,126 NOE,266-125 FN Cast GC,23.2,IMR 8208 XBR,,Hornady,1.515,2.195,Large Rifle
+.30-30 Win (3030-01),.309,140 SAECO,62630 FP (Cast),16.0,Hodgdon H-4198,,Winchester,2.029,2.487,Large Rifle
+.30-30 Win (3030-03),.309,150 RCBS,150-CM (Cast),10.5,IMR-4227,,Winchester,2.029,2.475,Large Rifle
+.270 Win (270-05),.277,122 Lyman,#280468 Cast GC,36.0,Winchester W-748,,Winchester,2.530,3.150,Win. WLR
+.270 Win (270-07),.277,130 NEI,130.277 Cast,26.5,IMR-4198,,R-P,2.530,3.200,CCI 250
+.357 Mag (357-01),.358,152 Lyman,Cast #358156,14.0,Alliant 2400,,Mixed,1.280,1.590,Small Pistol
+.357 Mag (357-04),.358,146 Lyman,358156HP SWC-HP,16.0,IMR-4227,,Browning,1.280,1.590,Win. WSP

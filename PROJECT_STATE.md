@@ -1,8 +1,16 @@
 # Project State — Reloading-Press-Monitor
 
-*Last updated: 2026-12-28*
+*Last updated: 2027-01-02*
 
 ## 1. Completed
+- **3-App Shared WAL-Mode SQLite Architecture Integrated into `Reloading-Press-Monitor`:**
+  - **Normalized 3-table schema (`modules/db_config.py`, `modules/db_store.py`):** `reloading_log` → `range_sessions` (1-to-many trips) → `shots` (1-to-many FPS readings) + `combined_log_view` + `chrono_capture_queue`. Live ballistic calculations (`AVG`, `SD`, `ES`, `Min`, `Max`, `FT-LBS`, `PF`) compute dynamically from `shots` + `bullet_weight`.
+  - **Public-safe Sample Database & Git Hygiene:** Built `data/sample_reloading.db` (60 published reference loads across 6 cartridges: 9mm Luger, 12 Gauge, 6.5 Grendel, .30-30 Win, .270 Win, .357 Mag + 18 sample 5-shot range sessions = 90 shots) and generated 13 KB `data/group_photos/sample_group_target.png`. Added `ensure_database()` first-run auto-seeding to `data/reloading.db` and updated `.gitignore` so personal `data/reloading.db`, WAL/SHM sidecars, and personal `data/group_photos/*` never enter Git.
+  - **Archived NiceGUI V1:** Moved pre-upgrade CSV-backed `main.py`, `csv_editor.py`, `inventory_form.py`, plus clean sample CSVs into `Archived_GUIs/NiceGUI_V1/` and removed the obsolete working CSV files/modules.
+  - **Press Monitor (`main.py`, `:8081`):** Migrated tabs/form from CSV to shared SQLite (`entry_form.py` + `log_grid.py`), mounted `/group_photos`, wired live Pico counts into `rounds_loaded`, and added searchable/typeable **`ID / Group` Pet Load prefill** (Favorites only, filtered by `Cartridge`, preserving live `rounds_loaded` count). Fixed synchronous `ui.clipboard.write()` in NiceGUI 4.2.
+  - **Database Buddy (`database_buddy.py`, `:8082`):** Added standalone zero-hardware-dependency SQLite manager with **Bench Log**, multi-trip **Range Notes** (`Range Trip` selector + `+ New Trip` + Delete Trip + photo upload + adaptive shot logger), **View All** (full-column grid + enlarged, centered multi-trip audit Trip Cards for visual review & oopsie deletion), **Pet Loads**, Reports, and Joplin `.md` export.
+  - **Range Buddy (`range_buddy.py`, `:8083`):** Added field shot-test cockpit with tactile rounded-square Gimbal D-pad, centered image-fitted **Live Feed** & **Captured Image** cards (matching `main.py`), single-line Shot Record Entry bar + adaptive shots table, multi-trip session bar, Cartridge rail, and durable SQLite **Chrono Capture Buffer**.
+  - **Unified Project Nocturne Theme (`modules/theme.py`):** Consolidated all `app.colors(...)` keys (including `report_*` heading colors removed from `report_dialog.py` to prevent NiceGUI 4.2 overwrite clobbering), added `BRIGHT_RUBY = "#D94A64"` high-contrast accents, stripped leftover sky-blue/cyan tokens, and injected AG Grid row-selection/checkbox + focused dark-input CSS overrides.
 - **All 3 Pico Firmwares Standardized, Upgraded & Flashed Live:**
   - Consistent `# ====` section layout, top-of-file pin maps, validation helpers, atomic `.tmp` + `os.rename()` flash saves, and clean `finally:` shutdown across **all 3 boards**.
   - **Enhanced Counter — V2 (`Micro_Controller_Files/Enhanced Counter/main.py`, `7ab473762aeb446f`):**
@@ -35,9 +43,16 @@
 - Both `onn` webcams remain on the replacement list (`UVC` + `MJPEG` borescopes/microscopes), though swapping the flakier unit onto the hub with the Teslong endoscope connected cleanly on first try.
 
 ## 3. Next Steps
-1. **Bench interlock simulation (ready with parts on hand):** Wire two **`SSR-41FDD`** DC-to-DC solid-state relays in series on a low-voltage DC test rail (`K1` Safety Permissive + `K2` Start/Run + tactile E-stop sim → green test LED) before buying final mechanical safety relays / `22 mm` `1 NC + 1 NO` E-stop.
-2. **Breadboard → Protoboard & harness upgrade:** Breadboard-layout solderable protoboards, `2.54 mm` female headers (socket Picos), `JST-XH` connector kit + crimper, `5V → 3.3V` external regulator (`3.3V_EXT` rail separate from Pico `3V3(OUT)`).
-3. **Hardware upgrades:** `2–3×` `5 mm` IR break-beam chute curtain, `UVC` + `MJPEG` borescopes/microscopes, solo Powder Level calibration wizard (incoming OLED + joysticks), optional `VL6180X`/`VL53L0X` ToF sensor.
-4. **3D-printed enclosures & mounts:** Snap-on ramp cover / break-beam chute, Pico protoboard cases, camera mounts, Pi 4 hub cradle (once 3D printer is back online).
-5. **Optimization pass:** Measure Pico RAM (`gc.mem_free()`), flash (`os.statvfs("/")`), and loop timing (`ticks_us()`).
-6. **Optional doc sync:** Copy generic NiceGUI / Python notes from `LEARNING_NOTES.md` into `Gipsy_Lab/LEARNING_NOTES.md` (strictly sanitized).
+1. **Multi-trip Load Reports & Joplin Markdown Export (`modules/report_dialog.py`, `modules/markdown_export.py`):** Update the View Report dialog and `.md` export to display **all** `range_sessions` (stacked trip cards / sections with per-trip shots, stats, notes, and photos) instead of only the active/latest trip.
+2. **Bench interlock simulation (ready with parts on hand):** Wire two **`SSR-41FDD`** DC-to-DC solid-state relays in series on a low-voltage DC test rail (`K1` Safety Permissive + `K2` Start/Run + tactile E-stop sim → green test LED) before buying final mechanical safety relays / `22 mm` `1 NC + 1 NO` E-stop.
+3. **Breadboard → Protoboard & harness upgrade:** Breadboard-layout solderable protoboards, `2.54 mm` female headers (socket Picos), `JST-XH` connector kit + crimper, `5V → 3.3V` external regulator (`3.3V_EXT` rail separate from Pico `3V3(OUT)`).
+4. **Hardware upgrades:** `2–3×` `5 mm` IR break-beam chute curtain, `UVC` + `MJPEG` borescopes/microscopes, solo Powder Level calibration wizard (incoming OLED + joysticks), optional `VL6180X`/`VL53L0X` ToF sensor.
+5. **3D-printed enclosures & mounts:** Snap-on ramp cover / break-beam chute, Pico protoboard cases, camera mounts, Pi 4 hub cradle (once 3D printer is back online).
+6. **Code clarity & schema review pass:** Adopt the `"""docstring"""` + descriptive naming schema (with inline range/meaning comments like `# 0–65535 (0 = off, 65535 = max)`) across all `.py` files, reviewing cryptic shortcuts (e.g., `bullet_pct` → `bullet_feeder_speed_pct`).
+7. **NEMA 34 automation — software-first + 80/20 FreeCAD mockup:** Keep local planning in gitignored `Ideas/Press_Automation_Methods.md`. Prototype step/dir + encoder/`ALM` + limits + E-stop state machine safely on the bench before buying heavy hardware; mock up 80/20 extrusion frame, mounting plates, linkage arc, and guarding in FreeCAD on desktop first. (Sibling ref repo: `~/Projects/AutoLee` for dry Lee APP press.)
+8. **Future Suite Expansion — Headless 3-Mode Pi & "Range Buddy" hardware hooks (parking lot / long-term):**
+   - **OLED/LCD + buttons mode switcher on Pi:** Select headless mode without a monitor — **Press Monitor** (`:8081`), **Database Buddy** (`:8082`), **Range Buddy** (`:8083`).
+   - **200-yd target camera (`Pi Zero 2 W`):** 2-axis gimbal + manual zoom camera; offline directional Wi-Fi P2P bridge (e.g., TP-Link CPE210 / Ubiquiti Loco) for rock-solid 200+ yd line-of-sight range.
+   - **Chronograph ingest → `chrono_capture_queue` / `shots`:** Caldwell audio-jack serial/TRRS adapter or BLE capture via Python `bleak`.
+9. **Optimization pass:** Measure Pico RAM (`gc.mem_free()`), flash (`os.statvfs("/")`), and loop timing (`ticks_us()`).
+10. **Optional doc sync:** Copy generic NiceGUI / Python notes from `LEARNING_NOTES.md` into `Gipsy_Lab/LEARNING_NOTES.md` (strictly sanitized).

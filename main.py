@@ -16,10 +16,12 @@ from modules.theme import apply_theme
 from modules.image_panel import build_image_panel
 # Top menu bar (About, Settings, Restart)
 from modules.menu_bar import build_menu_bar
-# Bottom input form for logging new entries
-from modules.inventory_form import build_inventory_form
-# Spreadsheet-style CSV editor tabs
-from modules.csv_editor import build_csv_editor
+# Bottom input form for logging new entries directly to SQLite
+from modules.entry_form import build_entry_form
+# Shared SQLite config, storage bootstrap, and AgGrid log views
+from modules.db_config import BENCH_COLUMNS, DB_PATH, PHOTOS_DIR
+from modules.db_store import ensure_database
+from modules.log_grid import build_grid_view
 # Popup dialog for changing app settings
 from modules.settings_panel import build_settings_dialog
 # Loads/saves settings.json so preferences persist across restarts
@@ -43,8 +45,10 @@ from modules.serial_bridge import PicoSerialBridge
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 SETTINGS_FILE = DATA_DIR / "settings.json"
-RELOADING_LOG_CSV = DATA_DIR / "Reloading_Log.csv"
-RECIPES_CSV = DATA_DIR / "Cartridge_Recipe.csv"
+
+# Serve target photos so the View Report popup works directly from Press Monitor.
+PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+app.add_static_files("/group_photos", str(PHOTOS_DIR))
 
 # Unique USB serial numbers so all three Picos can be plugged in at once
 # without swapping ports. Update these if you replace a board.
@@ -188,6 +192,7 @@ def api_get_counter():
 @ui.page("/")
 def main_page():
     apply_theme()
+    ensure_database(DB_PATH)
 
     # Re-read settings.json on every page load so changes apply on refresh.
     try:
@@ -283,8 +288,6 @@ def main_page():
     set_counter_display = None
     set_level_display = None
     set_form_field = None
-    reload_inventory = None
-    reload_catalog = None
     slider_controls = {}
     warning_setters = {}
     last_seen_feeder = {"value": None}  # None forces an initial sync on page load!
@@ -299,7 +302,7 @@ def main_page():
         if set_counter_display is not None:
             set_counter_display(counter_state["count"])
         if set_form_field is not None:
-            set_form_field("Quantity", counter_state["count"])
+            set_form_field("rounds_loaded", counter_state["count"])
         if "Low Primers" in warning_setters:
             warning_setters["Low Primers"](
                 status_for(counter_state["primer_low"], counter_state["primer_empty"])
@@ -401,18 +404,19 @@ def main_page():
         else:
             ui.notify(f"{label} acknowledged")
 
-    # QUIRK (late lookup / ordering): build_inventory_form() runs BEFORE the
-    # "Reloading Log" tab is created, so `reload_inventory` is still None when
-    # the form is built. Passing this wrapper (just like a multi-line `lambda`)
-    # delays looking up `reload_inventory` until the user actually clicks Save,
-    # by which time all tabs exist and `reload_inventory` has been assigned.
-    def refresh_inventory():
-        if reload_inventory is not None:
-            reload_inventory()
+    # Shared SQLite view state & refreshers for this browser tab.
+    # Every grid and dropdown registers a refresher so saving a batch or
+    # toggling a Favorite keeps Dashboard, Pet Loads, and Log in sync.
+    db_state = {"cartridge": "All"}
+    db_refreshers = []
 
-    with ui.tabs().classes("w-full") as tabs:
+    def refresh_db_views():
+        for refresher in db_refreshers:
+            refresher()
+
+    with ui.tabs().classes("w-full").props("active-color=white indicator-color=info") as tabs:
         dashboard_tab = ui.tab("Dashboard")
-        spares_tab = ui.tab("Recipes") if settings["show_spares_tab"] else None
+        spares_tab = ui.tab("Pet Loads (Favorites)") if settings["show_spares_tab"] else None
         inventory_tab = ui.tab("Reloading Log") if settings["show_inventory_tab"] else None
 
     with ui.tab_panels(tabs, value=dashboard_tab).classes("w-full"):
@@ -447,33 +451,43 @@ def main_page():
             )
 
             if settings["show_input_form"]:
-                # build_inventory_form returns two helper functions (a tuple):
-                #   reload_catalog -> refreshes the form's dropdown when Recipes change
-                #   set_form_field -> updates a field (used by sync_counter for Quantity)
-                reload_catalog, set_form_field = build_inventory_form(
-                    target_csv=RELOADING_LOG_CSV,
-                    catalog_csv=RECIPES_CSV,
+                # build_entry_form returns (refresh_cartridges, set_form_field) so
+                # sync_counter() pushes the live Pico count straight into rounds_loaded.
+                refresh_cartridges, set_form_field = build_entry_form(
+                    db_state,
+                    refresh_db_views,
                     title="New Entry",
-                    on_saved=refresh_inventory,
                 )
+                db_refreshers.append(refresh_cartridges)
 
         if spares_tab is not None:
-            with ui.tab_panel(spares_tab):
-                # NOTE: `on_saved=reload_catalog` is passed directly (no wrapper),
-                # which only works because build_inventory_form() already ran above.
-                # If show_input_form is False, reload_catalog stays None and saving
-                # Recipes simply skips refreshing the form.
-                build_csv_editor(
-                    RECIPES_CSV,
-                    "Pet Loads:",
-                    on_saved=reload_catalog,
+            with ui.tab_panel(spares_tab).classes("p-2"):
+                ui.label(
+                    "Synced from Reloading Log via the Fav checkbox. "
+                    "Unchecking Fav or clicking 'Unstar Selected' keeps the original log row."
+                ).classes("text-xs text-grey-5 mb-2")
+                db_refreshers.append(
+                    build_grid_view(
+                        BENCH_COLUMNS,
+                        True,
+                        db_state,
+                        refresh_db_views,
+                        show_report=True,
+                        show_export=False,
+                    )
                 )
 
         if inventory_tab is not None:
-            with ui.tab_panel(inventory_tab):
-                reload_inventory = build_csv_editor(
-                    RELOADING_LOG_CSV,
-                    "Reloading Log:",
+            with ui.tab_panel(inventory_tab).classes("p-2"):
+                db_refreshers.append(
+                    build_grid_view(
+                        BENCH_COLUMNS,
+                        False,
+                        db_state,
+                        refresh_db_views,
+                        show_report=True,
+                        show_export=False,
+                    )
                 )
 
 

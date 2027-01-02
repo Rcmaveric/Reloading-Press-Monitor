@@ -82,7 +82,7 @@ DASHBOARD_OPTIONS = {
 }
 
 TAB_OPTIONS = {
-    "show_spares_tab": "Recipes",
+    "show_spares_tab": "Pet Loads (Favorites)",
     "show_inventory_tab": "Reloading Log",
 }
 
